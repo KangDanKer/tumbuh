@@ -8,6 +8,7 @@ import { createRenderer } from './render.js';
 import { createHud } from './hud.js';
 import { createInput, releaseLock, requestLock } from './input.js';
 import { createAudio } from './audio.js';
+import { createParticles } from './particles.js';
 import { stageShot } from './shots.js';
 
 const canvas = document.getElementById('game');
@@ -48,7 +49,9 @@ if (game && renderer && shotName) {
   requestAnimationFrame(paintShot);
 } else if (game && renderer) {
   const audio = createAudio();
+  const particles = createParticles();
   game.events.sound = (name) => audio.play(name);
+  game.events.particles = (kind, x, y, z) => particles.burst(kind, x, y, z);
   const input = createInput(canvas);
   input.state.yaw = game.look.yaw;
   input.state.pitch = game.look.pitch;
@@ -156,8 +159,9 @@ if (game && renderer && shotName) {
 
     if ((run.mode === MODE_WON || run.mode === MODE_LOST) && previousMode === MODE_PLAY) releaseLock();
 
+    particles.update(dt);
     hud.update();
-    renderer.draw(game, elapsed);
+    renderer.draw(game, elapsed, particles);
     previousMode = run.mode;
   }
 

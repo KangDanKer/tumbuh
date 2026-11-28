@@ -76,6 +76,14 @@ export function createAudio() {
       [523, 659, 784, 1046].forEach((f, i) => tone(f, 0.24, 'sine', 0.14, 0, i * 0.08));
     } else if (name === 'grow') {
       tone(420, 0.16, 'sine', 0.08, 90);
+    } else if (name === 'blight') {
+      // A low, sour swell under a breath of noise: the island's warning.
+      tone(78, 0.9, 'sawtooth', 0.09, -22);
+      tone(117, 0.75, 'triangle', 0.05, -18, 0.08);
+      noise(0.7, 0.12, 420);
+    } else if (name === 'wilt') {
+      tone(320, 0.3, 'triangle', 0.12, -190);
+      noise(0.2, 0.12, 700);
     }
   }
 

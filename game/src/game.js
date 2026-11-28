@@ -43,6 +43,9 @@ export function createGame(random) {
     messageTime: 0,
     refillClock: 0,
     seed: 0,
+    blight: 0,
+    blightStage: 0,
+    wiltClock: 0,
   };
   let target = { type: 'none' };
 
@@ -51,29 +54,47 @@ export function createGame(random) {
     run.messageTime = 3.2;
   }
 
+  const events = {};
+
+  /** Throw a burst of particles out of a point, when a renderer is listening. */
+  function puff(kind, x, y, z) {
+    if (events.particles) events.particles(kind, x, y, z);
+  }
+
   function give(key, amount) {
     inv[key] = (inv[key] ?? 0) + amount;
   }
 
-  function onPlant() {
+  function onPlant(plot) {
     run.planted += 1;
+    puff('plant', plot.x + 0.5, plot.y + 1.05, plot.z + 0.5);
   }
 
-  function onWater() {
+  function onWater(plot) {
     if (events.sound) events.sound('water');
+    puff('water', plot.x + 0.5, plot.y + 1.5, plot.z + 0.5);
   }
 
-  function onStage() {
+  function onStage(plot) {
     if (events.sound) events.sound('grow');
+    puff('grow', plot.x + 0.5, plot.y + 1.3, plot.z + 0.5);
   }
 
-  function onTree() {
+  function onTree(plot) {
     if (events.sound) events.sound('grow');
+    puff('grow', plot.x + 0.5, plot.y + 1.6, plot.z + 0.5);
     notify('An amberwood tree climbs out of the soil');
+  }
+
+  function onWilt(plot) {
+    if (events.sound) events.sound('wilt');
+    puff('wilt', plot.x + 0.5, plot.y + 1.2, plot.z + 0.5);
+    notify('The blight took a plant — cut it back before it spreads');
   }
 
   function onMature(plot, spec) {
     run.blooms += 1;
+    puff('bloom', plot.x + 0.5, plot.y + 1.6, plot.z + 0.5);
     if (run.blooms >= GOAL) {
       notify('The garden is in full bloom');
     } else {
@@ -81,8 +102,6 @@ export function createGame(random) {
     }
     if (events.sound) events.sound('bloom');
   }
-
-  const events = {};
 
   function reset() {
     world.generate();
@@ -107,12 +126,17 @@ export function createGame(random) {
       message: '',
       messageTime: 0,
       refillClock: 0,
+      blight: 0,
+      blightStage: 0,
+      wiltClock: 0,
     });
     target = { type: 'none' };
   }
 
   function start() {
-    if (run.mode === MODE_TITLE) run.mode = MODE_PLAY;
+    if (run.mode !== MODE_TITLE) return;
+    run.mode = MODE_PLAY;
+    notify(`Grow ${GOAL} Crown Blooms before the season turns`);
   }
 
   /** Work out the cell or plant under the crosshair, within arm's reach. */
@@ -167,6 +191,7 @@ export function createGame(random) {
         for (const [key, n] of drops) give(key, n);
         run.harvested += 1;
         notify(`Harvested ${dropText(drops)}`);
+        puff('harvest', plot.x + 0.5, plot.y + 1.5, plot.z + 0.5);
         if (events.sound) events.sound('harvest');
       }
       return;
@@ -186,6 +211,7 @@ export function createGame(random) {
     run.dug += 1;
     const drops = collect(id);
     if (drops.length) notify(dropText(drops));
+    puff('break', x + 0.5, y + 0.5, z + 0.5);
     if (events.sound) events.sound('break');
   }
 
@@ -229,6 +255,7 @@ export function createGame(random) {
     if (world.place(cell.x, cell.y, cell.z, item.block)) {
       inv[item.key] -= 1;
       run.placed += 1;
+      puff('place', cell.x + 0.5, cell.y + 0.5, cell.z + 0.5);
       if (events.sound) events.sound('place');
     }
   }
@@ -280,6 +307,40 @@ export function createGame(random) {
     }
   }
 
+  /**
+   * The blight creeps inward one ring at a time: each ring warns the player, throws up spores on the
+   * frontier, and wilts any plant it reaches, so the garden has to be grown before it arrives.
+   */
+  function pushBlight(dt) {
+    if (world.pushBlight(dt)) {
+      const b = world.state.blight;
+      const angle = Math.random() * Math.PI * 2;
+      const r = b.radius + 1;
+      const bx = world.state.motherTree.x + Math.cos(angle) * r;
+      const bz = world.state.motherTree.z + Math.sin(angle) * r;
+      puff('blight', bx, world.topAt(Math.floor(bx), Math.floor(bz)) + 1.4, bz);
+    }
+    run.blight = world.blightPercent();
+    const stage = run.blight > 0.85 ? 4 : run.blight > 0.6 ? 3 : run.blight > 0.3 ? 2 : run.blight > 0.05 ? 1 : 0;
+    if (stage > run.blightStage) {
+      run.blightStage = stage;
+      notify(stage === 1 ? "Blight is coming! The island's edge is turning purple"
+        : stage === 2 ? 'The blight is creeping inward — grow before it reaches the garden'
+          : stage === 3 ? 'Blight is at the meadow. Cut it back with left click'
+            : 'The blight is at the garden gate!');
+      if (events.sound) events.sound('blight');
+    }
+    run.wiltClock += dt;
+    if (run.wiltClock < 0.4) return;
+    run.wiltClock = 0;
+    for (const plot of growth.plots.values()) {
+      if (!plot.plant) continue;
+      if (!world.blightNear(plot.x, plot.y, plot.z, 1.2)) continue;
+      growth.wilt(plot);
+      break;
+    }
+  }
+
   /** One step of play; `controls` carries the keys the loop read this frame. */
   function step(dt, controls) {
     if (run.mode !== MODE_PLAY) return;
@@ -289,6 +350,7 @@ export function createGame(random) {
       if (run.messageTime === 0) run.message = '';
     }
     growth.update(dt);
+    pushBlight(dt);
     player.update(dt, { yaw: look.yaw, ...controls });
     if (controls.slot >= 0) run.slot = Math.max(0, Math.min(ITEMS.length - 1, controls.slot));
     target = aim();
