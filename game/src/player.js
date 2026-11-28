@@ -61,7 +61,7 @@ export function createPlayer(world) {
       if (controls.jump) body.vy = Math.min(body.vy + 26 * dt, 3.8);
     } else {
       if (controls.jump && body.onGround) body.vy = PLAYER.jump;
-      body.vy = Math.min(body.vy + PLAYER.gravity * dt, 34);
+      body.vy = Math.max(body.vy - PLAYER.gravity * dt, -34);
     }
 
     const dx = body.vx * dt;
