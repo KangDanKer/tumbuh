@@ -253,7 +253,6 @@ export function createGame(random) {
     if (result === 'watered') {
       run.water -= 1;
       notify('Watered — it will grow if you give it a moment');
-      if (events.sound) events.sound('water');
     } else if (result === 'mature') {
       notify('This one is fully grown — harvest it with left click');
     } else if (result === 'already') {
@@ -310,6 +309,12 @@ export function createGame(random) {
     return target;
   }
 
+  /** Re-aim after the camera is moved by a scene rather than by the loop. */
+  function refreshTarget() {
+    target = aim();
+    return target;
+  }
+
   reset();
-  return { world, player, growth, look, inv, run, step, start, reset, aim, currentTarget, give, notify, events };
+  return { world, player, growth, look, inv, run, step, start, reset, aim, refreshTarget, currentTarget, give, notify, events };
 }

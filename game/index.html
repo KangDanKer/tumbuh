@@ -3,14 +3,160 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Pocket Quarry</title>
+<title>TUMBUH — a voxel garden</title>
 <style>
-  html, body { margin: 0; height: 100%; overflow: hidden; background: #11141b; }
-  #game { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: contain; display: block; touch-action: none; }
+  :root {
+    --ink: #17231a;
+    --cream: #f6efdc;
+    --leaf: #a9e07e;
+    --amber: #efbd6a;
+    --water: #8ad9ec;
+    --panel: rgba(18, 31, 23, 0.72);
+    --line: rgba(246, 239, 220, 0.2);
+    --serif: "Palatino Linotype", Palatino, Georgia, "Times New Roman", serif;
+    --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0c1510; font-family: var(--sans); color: var(--cream); }
+  #stage { position: fixed; inset: 0; }
+  #game { display: block; width: 100%; height: 100%; touch-action: none; }
+  #vignette { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 45%, rgba(0,0,0,0) 46%, rgba(8,16,11,0.42) 100%); }
+  .hidden { display: none !important; }
+
+  #hud { position: absolute; inset: 0; pointer-events: none; font-size: 12px; letter-spacing: 0.12em; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 9px 13px; backdrop-filter: blur(5px); box-shadow: 0 8px 24px rgba(0,0,0,0.18); }
+  .label { display: block; font-size: 9px; letter-spacing: 0.22em; opacity: 0.66; margin-bottom: 5px; }
+  #goal { position: absolute; left: 22px; top: 20px; min-width: 206px; }
+  #goal .row { display: flex; align-items: center; gap: 10px; }
+  #bloomPips { display: flex; gap: 5px; }
+  .pip { width: 10px; height: 10px; border-radius: 50% 0 50% 50%; transform: rotate(45deg); background: rgba(246,239,220,0.14); border: 1px solid rgba(246,239,220,0.28); transition: background 0.25s, box-shadow 0.25s; }
+  .pip.on { background: var(--leaf); border-color: #d5f6b5; box-shadow: 0 0 9px rgba(169,224,126,0.7); }
+  .pip.water { border-radius: 50% 50% 55% 55%; transform: none; width: 9px; height: 12px; }
+  .pip.water.on { background: var(--water); border-color: #cdf4ff; box-shadow: 0 0 8px rgba(138,217,236,0.65); }
+  #bloomCount { margin-left: auto; font-weight: 700; letter-spacing: 0.06em; }
+  #season { position: absolute; left: 50%; top: 20px; transform: translateX(-50%); text-align: center; width: 190px; }
+  #seasonTop { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+  #seasonClock { font-weight: 700; font-size: 18px; letter-spacing: 0.08em; }
+  #seasonTrack { margin-top: 7px; height: 4px; border-radius: 4px; background: rgba(246,239,220,0.16); overflow: hidden; }
+  #seasonBar { height: 100%; width: 100%; border-radius: 4px; background: linear-gradient(90deg, #cfe08a, #efbd6a); transition: width 0.25s linear; }
+  #seasonBar.low { background: #e0714a; }
+  #can { position: absolute; right: 22px; top: 20px; min-width: 148px; }
+  #can .row { display: flex; align-items: center; gap: 4px; }
+  #can .hint { margin-top: 5px; font-size: 9px; letter-spacing: 0.08em; opacity: 0.55; }
+
+  #crosshair { position: absolute; left: 50%; top: 50%; width: 22px; height: 22px; margin: -11px 0 0 -11px; border: 1px solid rgba(255,255,255,0.6); border-radius: 50%; pointer-events: none; }
+  #crosshair::after { content: ""; position: absolute; left: 50%; top: 50%; width: 3px; height: 3px; margin: -1.5px 0 0 -1.5px; background: #fff; border-radius: 50%; box-shadow: 0 0 4px rgba(0,0,0,0.7); }
+
+  #message { position: absolute; left: 50%; top: 92px; transform: translateX(-50%); padding: 8px 16px; border-radius: 999px; background: rgba(18,31,23,0.7); border: 1px solid var(--line); font-size: 13px; letter-spacing: 0.04em; opacity: 0; transition: opacity 0.25s; white-space: nowrap; }
+  #message.on { opacity: 1; }
+  #prompt { position: absolute; left: 50%; bottom: 104px; transform: translateX(-50%); padding: 7px 15px; border-radius: 999px; background: rgba(18,31,23,0.6); border: 1px solid rgba(246,239,220,0.16); font-size: 12px; letter-spacing: 0.04em; color: rgba(246,239,220,0.92); white-space: nowrap; }
+
+  #hotbar { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); display: flex; gap: 7px; pointer-events: auto; }
+  .slot { position: relative; width: 54px; height: 60px; border-radius: 10px; border: 1px solid rgba(246,239,220,0.22); background: rgba(18,31,23,0.66); color: var(--cream); cursor: pointer; padding: 0; backdrop-filter: blur(4px); transition: transform 0.12s, border-color 0.12s, opacity 0.12s; }
+  .slot:hover { border-color: rgba(246,239,220,0.5); }
+  .slot.selected { transform: translateY(-6px); border-color: var(--amber); box-shadow: 0 0 0 1px var(--amber), 0 8px 18px rgba(0,0,0,0.3); }
+  .slot.empty .swatch { opacity: 0.25; }
+  .slot .swatch { display: block; width: 26px; height: 26px; margin: 8px auto 0; border-radius: 5px; box-shadow: inset 0 -7px 0 rgba(0,0,0,0.16), inset 0 2px 0 rgba(255,255,255,0.18); }
+  .slot.seed .swatch { border-radius: 50% 50% 44% 44%; height: 25px; width: 23px; }
+  .slot .key { position: absolute; top: 3px; left: 6px; font-size: 9px; opacity: 0.6; }
+  .slot .count { position: absolute; bottom: 3px; right: 6px; font-size: 11px; font-weight: 700; letter-spacing: 0.02em; text-shadow: 0 1px 2px #000; }
+
+  .screen { position: absolute; inset: 0; display: flex; align-items: center; }
+  #title { background: linear-gradient(100deg, rgba(8,18,12,0.94) 0%, rgba(8,18,12,0.82) 42%, rgba(8,18,12,0.12) 78%, rgba(8,18,12,0) 100%); }
+  .titleInner { margin-left: 6vw; width: min(600px, 48vw); padding-right: 10px; }
+  .eyebrow { display: flex; align-items: center; gap: 10px; color: var(--leaf); font-size: 11px; letter-spacing: 0.42em; margin-bottom: 12px; }
+  .eyebrow::before { content: ""; width: 26px; height: 1px; background: var(--leaf); }
+  h1 { font-family: var(--serif); font-weight: 400; font-size: clamp(58px, 9vw, 116px); line-height: 0.86; letter-spacing: 0.06em; margin: 0; color: #faf5e6; text-shadow: 0 8px 36px rgba(0,0,0,0.4); }
+  .tagline { font-family: var(--serif); font-size: clamp(17px, 1.7vw, 23px); font-style: italic; color: rgba(246,239,220,0.86); margin: 20px 0 0; }
+  .goalbox { margin: 24px 0 22px; padding: 3px 0 3px 16px; border-left: 2px solid var(--amber); font-size: 13.5px; line-height: 1.6; color: rgba(246,239,220,0.9); }
+  .goalbox b { color: var(--amber); font-weight: 600; }
+  .controls { display: grid; grid-template-columns: 1fr 1fr; gap: 7px 22px; font-size: 12px; color: rgba(246,239,220,0.8); margin-bottom: 26px; }
+  .controls div { display: flex; align-items: baseline; gap: 8px; }
+  kbd { display: inline-block; min-width: 22px; padding: 2px 5px; border: 1px solid rgba(246,239,220,0.3); border-bottom-width: 2px; border-radius: 5px; font-family: var(--sans); font-size: 10px; text-align: center; color: var(--cream); background: rgba(246,239,220,0.06); }
+  .start { pointer-events: auto; border: 0; border-radius: 999px; padding: 14px 28px; background: linear-gradient(180deg, #b7e88d, #7fbd53); color: #14200f; font-size: 16px; font-weight: 700; letter-spacing: 0.05em; cursor: pointer; box-shadow: 0 10px 26px rgba(40,80,30,0.4), inset 0 1px 0 rgba(255,255,255,0.45); transition: transform 0.12s, box-shadow 0.12s; }
+  .start:hover { transform: translateY(-2px); box-shadow: 0 14px 30px rgba(40,80,30,0.5), inset 0 1px 0 rgba(255,255,255,0.5); }
+  .small { margin-top: 13px; font-size: 10.5px; letter-spacing: 0.16em; opacity: 0.5; }
+
+  .overlay { justify-content: center; background: rgba(6,13,9,0.62); backdrop-filter: blur(3px); }
+  .panel { width: min(520px, 86vw); background: rgba(20,34,25,0.92); border: 1px solid var(--line); border-radius: 18px; padding: 32px 34px; text-align: center; box-shadow: 0 24px 70px rgba(0,0,0,0.5); }
+  .panel h2 { font-family: var(--serif); font-weight: 400; font-size: clamp(30px, 3.4vw, 44px); line-height: 1.05; margin: 0 0 12px; }
+  .panel p { font-size: 14px; line-height: 1.6; color: rgba(246,239,220,0.78); margin: 0 0 16px; }
+  .panel .stats { font-size: 11px; letter-spacing: 0.1em; color: rgba(246,239,220,0.55); margin-bottom: 22px; }
+  #pause .panel { width: min(400px, 80vw); }
+  #end.won .panel h2 { color: #c9f0a4; }
+  #end.lost .panel h2 { color: #f3b083; }
+  #error { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: #0c1510; font-size: 16px; text-align: center; padding: 30px; }
 </style>
 </head>
 <body>
-<canvas id="game" aria-label="Pocket Quarry: dig through the block ground, place blocks and bring up six gems"></canvas>
+<div id="stage">
+  <canvas id="game" aria-label="TUMBUH: a first-person voxel garden where seeds grow into the blocks you build with"></canvas>
+  <div id="vignette"></div>
+
+  <div id="hud" class="hidden">
+    <div id="goal" class="card">
+      <span class="label">CROWN BLOOMS</span>
+      <div class="row"><div id="bloomPips"></div><span id="bloomCount">0 / 6</span></div>
+    </div>
+    <div id="season" class="card">
+      <span class="label">SEASON</span>
+      <div id="seasonTop"><span id="seasonClock">03:00</span><span style="font-size:9px;opacity:.55;letter-spacing:.16em">BEFORE THE TURN</span></div>
+      <div id="seasonTrack"><div id="seasonBar"></div></div>
+    </div>
+    <div id="can" class="card">
+      <span class="label">WATERING CAN</span>
+      <div class="row"><div id="waterPips"></div></div>
+      <div class="hint">step in the pond to refill</div>
+    </div>
+  </div>
+
+  <div id="crosshair" class="hidden"></div>
+  <div id="message"></div>
+  <div id="prompt"></div>
+  <div id="hotbar"></div>
+
+  <div id="title" class="screen">
+    <div class="titleInner">
+      <div class="eyebrow">A VOXEL GARDEN</div>
+      <h1>TUMBUH</h1>
+      <p class="tagline">You don't mine the world. You grow it.</p>
+      <div class="goalbox">
+        Break wild ferns and boulders for <b>seeds</b>. Plant them in <b>soil plots</b>, water them with
+        <b>E</b>, and watch each one climb sprout, sapling, bloom. A ripe plant gives its <b>blocks</b> —
+        and an amberwood seed grows into a tree you can climb. Open <b>six Crown Blooms</b> before the season turns.
+      </div>
+      <div class="controls">
+        <div><kbd>W A S D</kbd> walk</div><div><kbd>Mouse</kbd> look</div>
+        <div><kbd>Space</kbd> jump / swim</div><div><kbd>Shift</kbd> sprint</div>
+        <div><kbd>LMB</kbd> break / harvest</div><div><kbd>RMB</kbd> place / plant</div>
+        <div><kbd>E</kbd> water</div><div><kbd>1 – 0</kbd> choose item</div>
+        <div><kbd>P</kbd> pause</div><div><kbd>R</kbd> new garden</div>
+      </div>
+      <button id="startButton" class="start" type="button">Plant your feet</button>
+      <div class="small">CLICK TO CAPTURE THE MOUSE · HEADPHONES OPTIONAL</div>
+    </div>
+  </div>
+
+  <div id="pause" class="screen overlay hidden">
+    <div class="panel">
+      <span class="label" style="text-align:center">TUMBUH</span>
+      <h2>Resting in the shade</h2>
+      <p>The season waits for you.</p>
+      <button id="resumeButton" class="start" type="button">Back to the garden</button>
+    </div>
+  </div>
+
+  <div id="end" class="screen overlay hidden">
+    <div class="panel">
+      <h2 id="endTitle">The garden is in full bloom</h2>
+      <p id="endBody"></p>
+      <div id="endStats" class="stats"></div>
+      <button id="againButton" class="start" type="button">Grow another garden</button>
+    </div>
+  </div>
+
+  <div id="error" class="hidden">TUMBUH needs a browser with WebGL switched on.</div>
+</div>
 <script type="module" src="./src/main.js"></script>
 </body>
 </html>

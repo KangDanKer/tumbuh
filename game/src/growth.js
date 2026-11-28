@@ -3,7 +3,7 @@
 // the blocks it grew; an amberwood seed spends its maturity growing a real tree of wood and leaves
 // into the world instead, with spiral steps so the player can climb it. The module keeps the plots
 // and their plants; the world only knows the soil blocks underneath.
-import { AIR, GROW_TIME, LEAF, SEEDS, SOIL, STONE, WOOD } from './config.js';
+import { AIR, GROW_TIME, LEAF, SEEDS, SOIL, WOOD } from './config.js';
 
 export function createGrowth(world, events = {}) {
   const plots = new Map();
