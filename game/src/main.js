@@ -52,6 +52,7 @@ if (game && renderer && shotName) {
   const particles = createParticles();
   game.events.sound = (name) => audio.play(name);
   game.events.particles = (kind, x, y, z) => particles.burst(kind, x, y, z);
+  game.events.input = (view, hovered, pointer) => input.link(view, pointer);
   const input = createInput(canvas);
   input.state.yaw = game.look.yaw;
   input.state.pitch = game.look.pitch;

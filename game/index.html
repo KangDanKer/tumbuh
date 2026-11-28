@@ -45,10 +45,10 @@
   #can { position: absolute; right: 22px; top: 20px; min-width: 148px; }
   #can .row { display: flex; align-items: center; gap: 4px; }
   #can .hint { margin-top: 5px; font-size: 9px; letter-spacing: 0.08em; opacity: 0.55; }
-  #blight { position: absolute; left: 22px; bottom: 20px; min-width: 196px; border-color: rgba(180,120,220,0.34); }
+  #blight { position: absolute; left: 22px; bottom: 20px; min-width: 208px; border-color: rgba(180,120,220,0.34); }
   #blightTrack { height: 6px; border-radius: 4px; background: rgba(246,239,220,0.14); overflow: hidden; }
   #blightBar { height: 100%; width: 0%; border-radius: 4px; background: linear-gradient(90deg, #6a3a8f, #a95ed0); transition: width 0.4s linear; }
-  #blight .hint { margin-top: 6px; font-size: 9.5px; letter-spacing: 0.09em; color: rgba(214,178,240,0.9); }
+  #blight .hint { margin-top: 6px; font-size: 9.5px; letter-spacing: 0.09em; color: rgba(214,178,240,0.9); text-transform: uppercase; letter-spacing: 0.22em; }
   #blight.warn { border-color: rgba(190,90,220,0.85); box-shadow: 0 0 18px rgba(150,60,200,0.55); animation: blightPulse 1.6s ease-in-out infinite; }
   #blight.warn #blightBar { background: linear-gradient(90deg, #8a4fb0, #e060d0); }
   @keyframes blightPulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
@@ -119,9 +119,10 @@
       <div class="hint">step in the pond to refill</div>
     </div>
     <div id="blight" class="card">
-      <span class="label">BLIGHT · FROM THE SHORE</span>
+      <span class="label">BLIGHT · THE SHORE IS TURNING PURPLE</span>
       <div id="blightTrack"><div id="blightBar"></div></div>
       <div id="blightText" class="hint">the shore is still green</div>
+      <div id="blightWarn" class="hint" style="display:none">the blight is creeping inward — grow before it reaches your garden</div>
     </div>
   </div>
 
@@ -139,7 +140,8 @@
         Break wild ferns and boulders for <b>seeds</b>. Plant them in <b>soil plots</b>, water them with
         <b>E</b>, and watch each one climb sprout, sapling, bloom. A ripe plant gives its <b>blocks</b> —
         and an amberwood seed grows into a tree you can climb. Open <b>six Crown Blooms</b> before the season turns.
-        The <b>blight</b> creeps in from the shore — when it reaches a plant, the plant is lost.
+        A <b>blight</b> creeps in from the shore in dark purple rings — break it back with left click before it
+        reaches your plants, or the garden is lost.
       </div>
       <div class="controls">
         <div><kbd>W A S D</kbd> walk</div><div><kbd>Mouse</kbd> look</div>

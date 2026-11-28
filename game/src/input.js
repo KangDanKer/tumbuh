@@ -42,8 +42,8 @@ export function createInput(canvas) {
   });
   document.addEventListener('mousemove', (event) => {
     if (!state.locked) return;
-    state.yaw += event.movementX * SENSITIVITY;
-    state.pitch = Math.max(-PITCH_LIMIT, Math.min(PITCH_LIMIT, state.pitch - event.movementY * SENSITIVITY));
+    state.yaw -= event.movementX * SENSITIVITY;
+    state.pitch = Math.max(-PITCH_LIMIT, Math.min(PITCH_LIMIT, state.pitch + event.movementY * SENSITIVITY));
   });
   canvas.addEventListener('mousedown', (event) => {
     if (!state.locked) return;

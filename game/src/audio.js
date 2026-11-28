@@ -84,6 +84,13 @@ export function createAudio() {
     } else if (name === 'wilt') {
       tone(320, 0.3, 'triangle', 0.12, -190);
       noise(0.2, 0.12, 700);
+    } else if (name === 'clear') {
+      tone(620, 0.09, 'triangle', 0.18, 80);
+      tone(980, 0.13, 'triangle', 0.12, 0, 0.05);
+      noise(0.08, 0.14, 1800);
+    } else if (name === 'rain') {
+      noise(0.6, 0.05, 1500);
+      noise(0.5, 0.04, 2200, 0.05);
     }
   }
 

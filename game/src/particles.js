@@ -11,13 +11,15 @@ const rgb = (hex) => {
 const PALETTE = {
   plant: { colors: ['#7c5a3c', '#8fd06a', '#5aa84e'], count: 16, speed: 2.2, up: 2.4, life: 0.7, size: 0.075, gravity: 7 },
   water: { colors: ['#8ad9ec', '#62b9d8', '#cdf1fb'], count: 20, speed: 1.4, up: 3.2, life: 0.85, size: 0.06, gravity: 11 },
-  grow: { colors: ['#a9e07e', '#d7f0a0', '#6fb45f'], count: 14, speed: 0.7, up: 1.5, life: 1.15, size: 0.065, gravity: -0.7 },
-  harvest: { colors: ['#ffd27a', '#ffe9a8', '#efbd6a'], count: 22, speed: 2.6, up: 2.8, life: 0.9, size: 0.075, gravity: 6.5 },
-  bloom: { colors: ['#c8f08a', '#f0cf8a', '#e79ac0', '#fff0c8'], count: 28, speed: 3, up: 3.4, life: 1.3, size: 0.08, gravity: 4 },
-  wilt: { colors: ['#8a4fb0', '#5d3480', '#3a2050'], count: 18, speed: 0.8, up: 1.2, life: 1.4, size: 0.075, gravity: -0.5 },
-  blight: { colors: ['#8a4fb0', '#6a3a8f', '#4b2a63'], count: 10, speed: 0.5, up: 0.9, life: 2.1, size: 0.07, gravity: -0.35 },
-  break: { colors: ['#9aa2a9', '#7d9a5e', '#c29465'], count: 14, speed: 2, up: 2.6, life: 0.65, size: 0.07, gravity: 9 },
-  place: { colors: ['#d9cbb0', '#b8a888'], count: 8, speed: 1.1, up: 1.1, life: 0.5, size: 0.05, gravity: 5 },
+  grow: { colors: ['#a9e07e', '#d7f0a0', '#6fb45f'], count: 16, speed: 0.8, up: 1.8, life: 1.25, size: 0.07, gravity: -0.6 },
+  harvest: { colors: ['#ffd27a', '#ffe9a8', '#efbd6a'], count: 26, speed: 2.8, up: 3.0, life: 0.95, size: 0.08, gravity: 6.2 },
+  bloom: { colors: ['#c8f08a', '#f0cf8a', '#e79ac0', '#fff0c8'], count: 32, speed: 3.2, up: 3.6, life: 1.4, size: 0.085, gravity: 3.4 },
+  wilt: { colors: ['#8a4fb0', '#5d3480', '#3a2050'], count: 20, speed: 0.9, up: 1.4, life: 1.5, size: 0.08, gravity: -0.3 },
+  blight: { colors: ['#8a4fb0', '#6a3a8f', '#4b2a63'], count: 14, speed: 0.6, up: 1.0, life: 2.3, size: 0.075, gravity: -0.2 },
+  break: { colors: ['#9aa2a9', '#7d9a5e', '#c29465'], count: 16, speed: 2.2, up: 2.8, life: 0.7, size: 0.075, gravity: 8.5 },
+  place: { colors: ['#d9cbb0', '#b8a888'], count: 10, speed: 1.2, up: 1.2, life: 0.55, size: 0.055, gravity: 4.5 },
+  tree: { colors: ['#b8a878', '#7c5a3c', '#4d8a3a', '#a9d06a', '#ffe9a8'], count: 36, speed: 3.6, up: 3.8, life: 1.6, size: 0.095, gravity: 2.6 },
+  clear: { colors: ['#9fe8f2', '#bfe6c8', '#b8e05a'], count: 22, speed: 2.4, up: 2.6, life: 0.8, size: 0.07, gravity: 4 },
 };
 
 const LIMIT = 520;

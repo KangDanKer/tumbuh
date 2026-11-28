@@ -53,6 +53,7 @@ const SUN_DIR = (() => {
 
 export function createRenderer(canvas) {
   const gl = createGL(canvas);
+  gl.POINTER_LOCK = gl.getParameter(gl.POINTER_LOCK); // current pointer-lock state, refreshed by the loop
   const program = createProgram(gl, VERTEX, FRAGMENT);
   const loc = {
     position: gl.getAttribLocation(program, 'aPosition'),
@@ -395,7 +396,7 @@ export function createRenderer(canvas) {
 
     drawParticles(particles, forward);
     drawHighlight(game.currentTarget());
-    if (game.run.mode === MODE_PLAY) drawHeldItem(game, width, height);
+    if (game.run.mode === MODE_PLAY && renderer.gl.getParameter(renderer.gl.POINTER_LOCK) !== null) drawHeldItem(game, width, height);
   }
 
   return { draw, gl };

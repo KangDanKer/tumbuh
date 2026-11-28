@@ -2,7 +2,7 @@
 // colours, the seeds and the plants they grow into, the items the player carries, the body and its
 // reach, the season's length and the number of blooms that ends it.
 import {
-  blightTendril, emberbloom, flower, glowshroom, grassTuft, pebble, waypost, wildFern,
+  blightTendril, clearBurst, emberbloom, flower, glowshroom, grassTuft, pebble, waypost, wildFern,
 } from './models.js';
 
 /** The fixed simulation step, in seconds. */
@@ -39,7 +39,17 @@ export const BEDROCK = 13;
 export const LEAF_DARK = 14;
 export const BLIGHT = 15;
 export const BLIGHT_TENDRIL = 16;
-export const FLOWER_PINK = 17;
+export const BLIGHT_VEIN = 17;
+export const BLIGHT_CROWN = 18;
+export const FLOWER_PINK = 19;
+export const FLOWER_PALE = 20;
+export const GRASS_TUFT = 21;
+export const PEBBLE = 22;
+export const MOTHER_WOOD = 23;
+export const MOTHER_LEAF = 24;
+export const SUNFRUIT = 25;
+export const WAYPOST = 26;
+export const EMBERBLOOM = 27;
 export const FLOWER_PALE = 18;
 export const GRASS_TUFT = 19;
 export const PEBBLE = 20;
@@ -77,8 +87,10 @@ export const BLOCKS = [
   { name: 'Glowshroom', solid: false, opaque: false, shape: 'model', voxels: glowshroom(rgb('#cfe6bd'), rgb('#9fe8f2')) },
   { name: 'Deep Stone', solid: true, opaque: true, shape: 'cube', top: rgb('#6b7078'), side: rgb('#666b73'), bottom: rgb('#5d6269') },
   { name: 'Deep Canopy', solid: true, opaque: true, shape: 'cube', top: rgb('#4d8f47'), side: rgb('#427c3e'), bottom: rgb('#376c34') },
-  { name: 'Creeping Blight', solid: true, opaque: true, shape: 'cube', top: rgb('#4b2a63'), side: rgb('#3a2050'), bottom: rgb('#2b1739') },
-  { name: 'Blight Tendril', solid: false, opaque: false, shape: 'model', voxels: blightTendril(rgb('#8a4fb0')) },
+  { name: 'Creeping Blight', solid: true, opaque: true, shape: 'cube', top: rgb('#5d2f8a'), side: rgb('#3a1f5e'), bottom: rgb('#241536'), glow: true },
+  { name: 'Blight Vein', solid: true, opaque: true, shape: 'cube', top: rgb('#7a46b8'), side: rgb('#5a3296'), bottom: rgb('#3a2063') },
+  { name: 'Blight Crown', solid: true, opaque: true, shape: 'cube', top: rgb('#9a5ed8'), side: rgb('#7a46b8'), bottom: rgb('#5a3296'), glow: true },
+  { name: 'Blight Tendril', solid: false, opaque: false, shape: 'model', voxels: blightTendril(rgb('#9a5ed8')) },
   { name: 'Pink Bells', solid: false, opaque: false, shape: 'model', voxels: flower(rgb('#e79ac0'), rgb('#fff0c8')) },
   { name: 'Moon Daisies', solid: false, opaque: false, shape: 'model', voxels: flower(rgb('#cfe2f2'), rgb('#fff6cf')) },
   { name: 'Meadow Tuft', solid: false, opaque: false, shape: 'model', voxels: grassTuft(rgb('#83bd5c')) },
@@ -88,6 +100,9 @@ export const BLOCKS = [
   { name: 'Sunfruit', solid: true, opaque: true, shape: 'cube', top: rgb('#ffe0a0'), side: rgb('#f2a94e'), bottom: rgb('#d98b39') },
   { name: 'Waypost', solid: false, opaque: false, shape: 'model', voxels: waypost(rgb('#8a5f36'), rgb('#ffe9a8')) },
   { name: 'Emberbloom', solid: false, opaque: false, shape: 'model', voxels: emberbloom(rgb('#ffb86a'), rgb('#ffe6a8')) },
+  { name: 'Blight Vein', solid: true, opaque: true, shape: 'cube', top: rgb('#7a46b8'), side: rgb('#5a3296'), bottom: rgb('#3a2063') },
+  { name: 'Blight Crown', solid: true, opaque: true, shape: 'cube', top: rgb('#9a5ed8'), side: rgb('#7a46b8'), bottom: rgb('#5a3296'), glow: true },
+  { name: 'Clear', solid: false, opaque: false, shape: 'model', voxels: clearBurst(rgb('#9fe8f2'), rgb('#b8e05a')) },
 ];
 
 /** The five seeds: what a mature plant gives back, and how big and what colour it grows. */
@@ -145,6 +160,8 @@ export const DROPS = {
   [GLOWSHROOM]: [['glow', 1], ['glowcapSeed', 1]],
   [BLIGHT]: [],
   [BLIGHT_TENDRIL]: [],
+  [BLIGHT_VEIN]: [],
+  [BLIGHT_CROWN]: [],
   [FLOWER_PINK]: [['fernSeed', 1]],
   [FLOWER_PALE]: [['mossSeed', 1]],
   [GRASS_TUFT]: [],

@@ -20,6 +20,7 @@ export function createHud(game, handlers = {}) {
     blight: $('blight'),
     blightBar: $('blightBar'),
     blightText: $('blightText'),
+    blightWarn: $('blightWarn'),
     message: $('message'),
     prompt: $('prompt'),
     hotbar: $('hotbar'),
@@ -96,7 +97,8 @@ export function createHud(game, handlers = {}) {
       setText(el.endBody, 'endBody', `${run.blooms} of ${GOAL} Crown Blooms opened. Plant earlier, water in rounds, and keep the amberwood moving.`);
     }
     if (run.mode === MODE_WON || run.mode === MODE_LOST) {
-      setText(el.endStats, 'endStats', `${run.blooms} blooms · ${run.planted} planted · ${run.harvested} harvested · ${run.dug} blocks broken · ${run.placed} placed`);
+      const placed = run.placedPoints ? `${run.placed} placed · ${run.placedPoints} placed points` : `${run.placed} placed`;
+      setText(el.endStats, 'endStats', `${run.blooms} blooms · ${run.planted} planted · ${run.harvested} harvested · ${run.dug} blocks broken · ${placed}`);
     }
 
     setText(el.bloomCount, 'bloom', `${run.blooms} / ${GOAL}`);
@@ -122,7 +124,7 @@ export function createHud(game, handlers = {}) {
       cache.blight = blightPct;
       el.blightBar.style.width = `${blightPct}%`;
     }
-    const blightWarn = blight > 0.45;
+    const blightWarn = blight > 0.3;
     if (cache.blightWarn !== blightWarn) {
       cache.blightWarn = blightWarn;
       el.blight.classList.toggle('warn', blightWarn);
@@ -132,6 +134,11 @@ export function createHud(game, handlers = {}) {
         : blight > 0.3 ? 'blight in the meadow'
           : blight > 0.04 ? 'blight on the shore'
             : 'the shore is still green');
+    const warnShown = blight > 0.05;
+    if (cache['blightWarn'] !== warnShown) {
+      cache['blightWarn'] = warnShown;
+      el.blightWarn.style.display = warnShown ? '' : 'none';
+    }
     for (let i = 0; i < waterPips.length; i += 1) {
       const on = i < run.water;
       if (cache[`wp${i}`] !== on) {
