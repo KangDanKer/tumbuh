@@ -117,7 +117,24 @@ export function createGrowth(world, events = {}) {
     plots.clear();
   }
 
-  return { plots, plotAt, addPlot, plantAt, water, setStage, harvest, remove, wilt, update, clear };
+  function plantsMaturing() {
+    const out = [];
+    for (const plot of plots.values()) {
+      if (!plot || !plot.plant) continue;
+      if (plot.plant.stage < 2) out.push(plot);
+    }
+    return out;
+  }
+
+  function anyWatered() {
+    for (const plot of plots.values()) {
+      if (!plot || !plot.plant) continue;
+      if (plot.plant.watered) return true;
+    }
+    return false;
+  }
+
+  return { plots, plotAt, addPlot, plantAt, water, setStage, harvest, remove, wilt, update, clear, plantsMaturing, anyWatered };
 }
 
 /** Small helper so the game can name a plant's block without importing the seed table. */
