@@ -75,6 +75,7 @@ export function createHud(game, handlers = {}) {
     const playing = run.mode === MODE_PLAY;
     setShown(el.hud, 'hud', playing);
     setShown(el.crosshair, 'cross', playing);
+    setShown(el.hotbar, 'hotbar', playing);
     setShown(el.title, 'title', run.mode === MODE_TITLE);
     setShown(el.pause, 'pause', run.mode === MODE_PAUSED);
     setShown(el.end, 'end', run.mode === MODE_WON || run.mode === MODE_LOST);

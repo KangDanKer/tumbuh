@@ -1,9 +1,9 @@
-// The four screenshot scenes behind ?shot=start|play|tree|island: each starts a fresh island from
+// The five screenshot scenes behind ?shot=start|play|tree|island|end: each starts a fresh island from
 // the seed, tends the real garden with the game's own growth rules (sprouts, saplings, blooms and a
 // fully grown amberwood tree), places a few blocks and sets the camera. Nothing is drawn by hand;
 // the renderer paints these scenes exactly as it paints play.
-import { MODE_PLAY, MODE_TITLE } from './game.js';
-import { GLOW, SEASON, STONE, WATER_CAP, WOOD } from './config.js';
+import { MODE_PLAY, MODE_TITLE, MODE_WON } from './game.js';
+import { GLOW, GOAL, SEASON, STONE, WATER_CAP, WOOD } from './config.js';
 
 function garden(game) {
   return game.world.state.garden;
@@ -34,6 +34,13 @@ function put(game, x, y, z, id) {
 function camera(game, x, z, lift, yaw, pitch) {
   const top = game.world.topAt(Math.floor(x), Math.floor(z));
   game.player.teleport(x, top + 1 + lift, z);
+  game.look.yaw = yaw;
+  game.look.pitch = pitch;
+}
+
+/** Stand at an exact eye height, for a scene that looks down on the garden rather than along it. */
+function eyeAt(game, x, y, z, yaw, pitch) {
+  game.player.teleport(x, y, z);
   game.look.yaw = yaw;
   game.look.pitch = pitch;
 }
@@ -98,14 +105,14 @@ function stageTree(game) {
   seed(game, 1, 1, 'stonebud', 1, true);
   seed(game, -1, 1, 'fern', 0);
   const g = garden(game);
-  buildLamp(game, g.x + 4, g.z + 3);
+  buildLamp(game, g.x - 5, g.z + 4);
   for (let i = 0; i < 3; i += 1) put(game, g.x + 3 + i, g.y + 1, g.z + 5, WOOD);
   game.run.season = 96;
   game.run.water = WATER_CAP - 2;
   game.run.message = 'An amberwood tree climbs out of the soil';
   game.run.messageTime = 3;
   game.run.mode = MODE_PLAY;
-  camera(game, g.x + 5.6, g.z + 7.4, 0, lookToward(game, g.x + 5.6, g.z + 7.4, g.x - 1, g.z), 0.2);
+  eyeAt(game, g.x + 6, g.y + 2.2, g.z + 6, lookToward(game, g.x + 6, g.z + 6, g.x - 1, g.z), 0.2);
   game.refreshTarget();
 }
 
@@ -134,10 +141,31 @@ function stageIsland(game) {
   game.refreshTarget();
 }
 
+function stageEnd(game) {
+  stageTree(game);
+  const g = garden(game);
+  seed(game, 2, 0, 'fern', 2);
+  seed(game, 2, 1, 'moss', 2);
+  seed(game, -2, 1, 'glowcap', 2);
+  for (let i = 1; i <= 3; i += 1) put(game, g.x + 5, g.y + i, g.z + 1, i === 3 ? GLOW : STONE);
+  game.run.blooms = GOAL;
+  game.run.planted = 14;
+  game.run.harvested = 9;
+  game.run.dug = 22;
+  game.run.placed = 31;
+  game.run.season = 0;
+  game.run.water = 1;
+  game.run.message = 'Six Crown Blooms — the garden sings';
+  game.run.messageTime = 3;
+  game.run.mode = MODE_WON;
+  game.refreshTarget();
+}
+
 /** Set `game` to the named screenshot scene; an unknown name stages the title scene. */
 export function stageShot(name, game) {
   if (name === 'play') stagePlay(game);
   else if (name === 'tree') stageTree(game);
   else if (name === 'island') stageIsland(game);
+  else if (name === 'end') stageEnd(game);
   else stageStart(game);
 }
