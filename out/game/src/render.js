@@ -1,9 +1,10 @@
 // The picture: a WebGL canvas that draws the island chunk by chunk in flat, lit colours, with a low
-// sun, distance fog the colour of the sky, translucent pond water, the wild cross-plants, the swaying
-// planted plants, and a bright outline on whatever the crosshair is aimed at. The DOM HUD sits above
-// it; this file only paints the world.
-import { FERN, FOG, GLOW, GLOWSHROOM, FOV, SEEDS, SKY } from './config.js';
-import { buildChunk, emitPlant } from './mesh.js';
+// sun, distance fog the colour of the sky, translucent pond water, the wild plants and the swaying
+// planted plants as voxel models, the block or seed in the gardener's hand, and a bright outline on
+// whatever the crosshair is aimed at. The DOM HUD sits above it; this file only paints the world.
+import { BLOCKS, FERN, FOG, GLOW, GLOWSHROOM, FOV, ITEMS, SEEDS, SKY } from './config.js';
+import { MODE_PLAY } from './game.js';
+import { buildChunk, emitPlantModel } from './mesh.js';
 import { createGL, createProgram, resizeCanvas, upload } from './gl.js';
 import { cameraForward, lookAt, multiply, perspective } from './math.js';
 
@@ -39,6 +40,10 @@ function rgb(hex) {
 }
 
 const SUN_COLOR = [1, 0.95, 0.76];
+const SKIN = rgb('#c69a70');
+const STEM = rgb('#a9d98a');
+/** How bright each face of a first-person box is, so it reads as a lit solid. */
+const FACE_LIGHT = { top: 1.12, front: 1.0, side: 0.84, back: 0.72, bottom: 0.6 };
 const HIGHLIGHT = [1, 0.98, 0.78];
 const SUN_DIR = (() => {
   const v = [-0.55, 0.62, -0.56];
@@ -48,6 +53,7 @@ const SUN_DIR = (() => {
 
 export function createRenderer(canvas) {
   const gl = createGL(canvas);
+  gl.POINTER_LOCK = gl.getParameter(gl.POINTER_LOCK); // current pointer-lock state, refreshed by the loop
   const program = createProgram(gl, VERTEX, FRAGMENT);
   const loc = {
     position: gl.getAttribLocation(program, 'aPosition'),
@@ -89,7 +95,7 @@ export function createRenderer(canvas) {
     }
     uploadPart(entry, 'solid', data.solid);
     uploadPart(entry, 'water', data.water);
-    uploadPart(entry, 'cross', data.cross);
+    uploadPart(entry, 'plants', data.plants);
   }
 
   function bindAttributes() {
@@ -154,7 +160,7 @@ export function createRenderer(canvas) {
     const data = [];
     for (const plot of game.growth.plots.values()) {
       if (!plot.plant) continue;
-      emitPlant(data, plot, plot.plant, SEEDS[plot.plant.seed], time, rgb);
+      emitPlantModel(data, plot, plot.plant, SEEDS[plot.plant.seed], time, rgb);
     }
     plantCount = data.length / 7;
     if (plantCount) {
@@ -164,6 +170,57 @@ export function createRenderer(canvas) {
     gl.disable(gl.CULL_FACE);
     drawPart(plantBuffer, plantCount, gl.TRIANGLES);
     gl.enable(gl.CULL_FACE);
+  }
+
+  /**
+   * Every live particle as a small square facing the eye: the sparks from planting, watering,
+   * growth, harvest and the blight. They are drawn after the world and fade as they die.
+   */
+  function drawParticles(particles, forward) {
+    const list = particles?.list;
+    if (!list || !list.length) return;
+    // The camera's right and up, so each square faces the eye however the player turns.
+    const right = [-forward[2], 0, forward[0]];
+    const rl = Math.hypot(right[0], right[2]) || 1;
+    right[0] /= rl;
+    right[2] /= rl;
+    const up = [
+      right[1] * forward[2] - right[2] * forward[1],
+      right[2] * forward[0] - right[0] * forward[2],
+      right[0] * forward[1] - right[1] * forward[0],
+    ];
+    const ul = Math.hypot(up[0], up[1], up[2]) || 1;
+    const data = [];
+    for (const p of list) {
+      const s = p.size * (0.4 + 0.6 * (p.life / p.max));
+      const shade = 0.85 + 0.35 * (p.life / p.max);
+      const corners = [
+        [-s, -s], [s, -s], [s, s], [-s, s],
+      ];
+      const points = corners.map(([a, b]) => [
+        p.x + right[0] * a + (up[0] / ul) * b,
+        p.y + (up[1] / ul) * b,
+        p.z + right[2] * a + (up[2] / ul) * b,
+      ]);
+      for (const index of [0, 1, 2, 0, 2, 3]) {
+        const q = points[index];
+        data.push(q[0], q[1], q[2], p.color[0], p.color[1], p.color[2], shade);
+      }
+    }
+    const buffer = upload(gl, new Float32Array(data), gl.DYNAMIC_DRAW);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    gl.depthMask(false);
+    gl.disable(gl.CULL_FACE);
+    gl.uniform1f(loc.alpha, 0.92);
+    gl.uniform1f(loc.fogMix, 0.35);
+    drawPart(buffer, data.length / 7, gl.TRIANGLES);
+    gl.uniform1f(loc.alpha, 1);
+    gl.uniform1f(loc.fogMix, 1);
+    gl.enable(gl.CULL_FACE);
+    gl.depthMask(true);
+    gl.disable(gl.BLEND);
+    gl.deleteBuffer(buffer);
   }
 
   function drawHighlight(target) {
@@ -189,7 +246,112 @@ export function createRenderer(canvas) {
     gl.deleteBuffer(buffer);
   }
 
-  function draw(game, time = 0) {
+  // ---- the held item in the corner of the view -------------------------------------------------
+
+  function pushQuad(out, a, b, c, d, color, light) {
+    for (const p of [a, b, c, a, c, d]) out.push(p[0], p[1], p[2], color[0] * light, color[1] * light, color[2] * light, 1);
+  }
+
+  /**
+   * Add a box, given in camera space, to `out`. `center` and `half` are in metres in front of the
+   * eye (-z is forward), and the box is turned by `rotX`/`rotY` so a couple of faces show.
+   */
+  function pushBox(out, center, half, rotX, rotY, palette) {
+    const cx = Math.cos(rotX);
+    const sx = Math.sin(rotX);
+    const cy = Math.cos(rotY);
+    const sy = Math.sin(rotY);
+    const place = (x, y, z) => {
+      const X = x * half[0];
+      const Y = y * half[1];
+      const Z = z * half[2];
+      const y1 = Y * cx - Z * sx;
+      const z1 = Y * sx + Z * cx;
+      return [center[0] + X * cy + z1 * sy, center[1] + y1, center[2] - X * sy + z1 * cy];
+    };
+    const v = [
+      place(-1, -1, -1), place(1, -1, -1), place(1, 1, -1), place(-1, 1, -1),
+      place(-1, -1, 1), place(1, -1, 1), place(1, 1, 1), place(-1, 1, 1),
+    ];
+    const { top, side, bottom } = palette;
+    pushQuad(out, v[7], v[6], v[2], v[3], top, FACE_LIGHT.top);
+    pushQuad(out, v[0], v[4], v[5], v[1], bottom, FACE_LIGHT.bottom);
+    pushQuad(out, v[4], v[7], v[3], v[0], side, FACE_LIGHT.side);
+    pushQuad(out, v[5], v[1], v[2], v[6], side, FACE_LIGHT.side);
+    pushQuad(out, v[4], v[5], v[6], v[7], side, FACE_LIGHT.front);
+    pushQuad(out, v[1], v[0], v[3], v[2], side, FACE_LIGHT.back);
+  }
+
+  /**
+   * The hand and whatever it holds, built once per hotbar item, in camera space: the eye looks down
+   * -z, so a box a little over a metre out and down-right sits where a held item should. The block
+   * is turned so three faces show, and the arm comes up from below the corner of the frame.
+   */
+  function heldGeometry(item) {
+    const out = [];
+    const center = [0.62, -0.5, -1.5];
+    const rot = [0.34, -0.62];
+    const skin = { top: SKIN, side: SKIN, bottom: SKIN };
+    const sleeve = { top: STEM, side: STEM, bottom: STEM };
+
+    // The forearm comes in from the lower right, almost all of it below the frame.
+    pushBox(out, [0.78, -0.94, -1.3], [0.05, 0.05, 0.17], 0.72, -0.45, skin);
+    pushBox(out, [0.7, -0.78, -1.34], [0.055, 0.04, 0.06], 0.5, -0.5, sleeve);
+
+    if (item.kind === 'block') {
+      const block = BLOCKS[item.block];
+      pushBox(out, center, [0.13, 0.13, 0.13], rot[0], rot[1], { top: block.top, side: block.side, bottom: block.bottom });
+    } else {
+      const seed = SEEDS[item.seed];
+      const color = rgb(seed.color);
+      const pale = color.map((n) => Math.min(1, n * 1.25));
+      const dark = color.map((n) => n * 0.7);
+      // A seed pouch, a pair of leaves, and a pale sprout: the same green the plant will grow.
+      pushBox(out, center, [0.1, 0.11, 0.09], rot[0], rot[1], { top: pale, side: color, bottom: dark });
+      pushBox(out, [center[0] - 0.075, center[1] + 0.02, center[2] - 0.015], [0.065, 0.024, 0.055], rot[0] + 0.35, rot[1] + 0.25, { top: pale, side: color, bottom: dark });
+      pushBox(out, [center[0] + 0.04, center[1] + 0.13, center[2] + 0.01], [0.018, 0.075, 0.018], rot[0], rot[1], { top: STEM, side: STEM, bottom: STEM });
+    }
+
+    // The palm is drawn last so it reads as gripping the bottom of whatever is held.
+    pushBox(out, [0.605, -0.565, -1.4], [0.072, 0.038, 0.07], rot[0], rot[1], skin);
+    return out;
+  }
+
+  const held = { key: null, buffer: gl.createBuffer(), count: 0 };
+  let bobPhase = 0;
+
+  function drawHeldItem(game, width, height) {
+    const item = ITEMS[game.run.slot];
+    if (!item) return;
+    if (held.key !== item.key) {
+      const data = heldGeometry(item);
+      gl.bindBuffer(gl.ARRAY_BUFFER, held.buffer);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.STATIC_DRAW);
+      held.count = data.length / 7;
+      held.key = item.key;
+    }
+    if (!held.count) return;
+
+    const body = game.player.body;
+    const speed = Math.hypot(body.vx ?? 0, body.vz ?? 0);
+    bobPhase += speed * 0.11;
+    const bobX = Math.round(Math.sin(bobPhase) * 4);
+    const bobY = Math.round(Math.abs(Math.cos(bobPhase)) * 5);
+
+    gl.uniformMatrix4fv(loc.viewProjection, false, projection);
+    gl.uniform1f(loc.fogMix, 0);
+    gl.uniform1f(loc.alpha, 1);
+    gl.disable(gl.DEPTH_TEST);
+    gl.disable(gl.CULL_FACE);
+    gl.viewport(bobX, bobY, width, height);
+    drawPart(held.buffer, held.count, gl.TRIANGLES);
+    gl.viewport(0, 0, width, height);
+    gl.enable(gl.CULL_FACE);
+    gl.enable(gl.DEPTH_TEST);
+    gl.uniform1f(loc.fogMix, 1);
+  }
+
+  function draw(game, time = 0, particles = null) {
     const { width, height } = resizeCanvas(canvas);
     gl.viewport(0, 0, width, height);
     gl.clearColor(SKY[0], SKY[1], SKY[2], 1);
@@ -220,7 +382,7 @@ export function createRenderer(canvas) {
     drawSun(eye, forward);
 
     for (const entry of chunks.values()) drawChunkPart(entry, 'solid', gl.TRIANGLES);
-    for (const entry of chunks.values()) drawChunkPart(entry, 'cross', gl.TRIANGLES);
+    for (const entry of chunks.values()) drawChunkPart(entry, 'plants', gl.TRIANGLES);
     drawPlants(game, time);
 
     gl.enable(gl.BLEND);
@@ -232,7 +394,9 @@ export function createRenderer(canvas) {
     gl.disable(gl.BLEND);
     gl.uniform1f(loc.alpha, 1);
 
+    drawParticles(particles, forward);
     drawHighlight(game.currentTarget());
+    if (game.run.mode === MODE_PLAY) drawHeldItem(game, width, height);
   }
 
   return { draw, gl };

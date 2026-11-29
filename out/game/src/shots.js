@@ -1,7 +1,7 @@
-// The five screenshot scenes behind ?shot=start|play|tree|island|end: each starts a fresh island from
-// the seed, tends the real garden with the game's own growth rules (sprouts, saplings, blooms and a
-// fully grown amberwood tree), places a few blocks and sets the camera. Nothing is drawn by hand;
-// the renderer paints these scenes exactly as it paints play.
+// The screenshot scenes behind ?shot=start|play|tree|island|end: each starts a fresh island from the
+// seed, tends the real garden with the game's own growth rules (sprouts, saplings, blooms and a
+// fully grown amberwood tree), places a few blocks, pushes the blight in from the shore and sets the
+// camera. Nothing is drawn by hand; the renderer paints these scenes exactly as it paints play.
 import { MODE_PLAY, MODE_TITLE, MODE_WON } from './game.js';
 import { GLOW, GOAL, SEASON, STONE, WATER_CAP, WOOD } from './config.js';
 
@@ -57,42 +57,62 @@ function buildLamp(game, x, z) {
   put(game, x, g.y + 3, z, GLOW);
 }
 
-function stageStart(game) {
-  game.reset();
+/** Creep the blight in to a given radius, so a scene shows the purple eating the shore. */
+function blightTo(game, radius) {
+  for (let guard = 0; guard < 40 && game.world.state.blight.radius > radius; guard += 1) {
+    game.world.pushBlight(10);
+  }
+}
+
+/** A garden full of grown plants: blooms, saplings and a mature amberwood standing in its plot. */
+function seedGarden(game) {
   seed(game, -2, 0, 'fern', 2);
   seed(game, -1, 0, 'stonebud', 1, true);
   seed(game, 0, 0, 'glowcap', 2);
-  seed(game, 1, 0, 'moss', 1);
+  seed(game, 1, 0, 'moss', 2);
   seed(game, -2, 1, 'moss', 2);
   seed(game, -1, 1, 'glowcap', 0);
+  seed(game, 0, 1, 'fern', 1);
+  seed(game, 1, 1, 'stonebud', 2);
+  seed(game, -2, -1, 'glowcap', 1);
+  seed(game, -1, -1, 'fern', 2);
   seed(game, 1, -1, 'amberwood', 2);
+  seed(game, 0, -1, 'moss', 1);
+}
+
+function stageStart(game) {
+  game.reset();
+  seedGarden(game);
   const g = garden(game);
   buildLamp(game, g.x + 4, g.z + 3);
+  // The cover: the garden in the foreground and the Mother Tree filling the frame behind it.
   game.run.season = SEASON;
   game.run.message = '';
   game.run.messageTime = 0;
   game.run.mode = MODE_TITLE;
-  camera(game, g.x - 7.5, g.z + 8.5, 0, lookToward(game, g.x - 7.5, g.z + 8.5, g.x + 2, g.z), -0.24);
+  camera(game, g.x - 9.5, g.z + 9.5, 0.2, lookToward(game, g.x - 9.5, g.z + 9.5, g.x + 2.5, g.z - 9), 0.16);
 }
 
 function stagePlay(game) {
   game.reset();
-  seed(game, -2, 0, 'fern', 2);
-  seed(game, -1, 0, 'stonebud', 1, true);
-  seed(game, 0, 0, 'glowcap', 0);
-  seed(game, 1, 0, 'moss', 2);
-  seed(game, -2, 1, 'fern', 1);
-  seed(game, 0, 1, 'glowcap', 2);
-  seed(game, 1, 1, 'stonebud', 0);
+  seedGarden(game);
   const g = garden(game);
   buildLamp(game, g.x + 4, g.z + 2);
-  for (let i = 0; i < 3; i += 1) put(game, g.x + 2 + i, g.y + 1, g.z + 3, WOOD);
+  // A little amberwood wall you built across the path, with a glow block for a lantern.
+  for (let i = 0; i < 3; i += 1) {
+    put(game, g.x + 4 + i, g.y + 1, g.z - 4, WOOD);
+    put(game, g.x + 4 + i, g.y + 2, g.z - 4, i === 2 ? GLOW : WOOD);
+  }
+  blightTo(game, 27);
   game.run.season = 137;
   game.run.water = 4;
+  game.run.blooms = 2;
+  game.run.slot = 0;
+  game.run.blightStage = 1;
   game.run.message = 'Watered — it will grow if you give it a moment';
   game.run.messageTime = 3;
   game.run.mode = MODE_PLAY;
-  camera(game, g.x - 0.5, g.z + 5.2, 0, 0.2, -0.3);
+  camera(game, g.x - 0.5, g.z + 6.2, 0, 0.12, -0.08);
   game.refreshTarget();
 }
 
@@ -106,38 +126,32 @@ function stageTree(game) {
   seed(game, -1, 1, 'fern', 0);
   const g = garden(game);
   buildLamp(game, g.x - 5, g.z + 4);
-  for (let i = 0; i < 3; i += 1) put(game, g.x + 3 + i, g.y + 1, g.z + 5, WOOD);
+  for (let i = 0; i < 3; i += 1) put(game, g.x + 3 + i, g.y + 1, g.z - 5, WOOD);
+  blightTo(game, 30);
   game.run.season = 96;
   game.run.water = WATER_CAP - 2;
+  game.run.blooms = 3;
+  game.run.slot = 7;
+  game.run.blightStage = 1;
   game.run.message = 'An amberwood tree climbs out of the soil';
   game.run.messageTime = 3;
   game.run.mode = MODE_PLAY;
-  eyeAt(game, g.x + 6, g.y + 2.2, g.z + 6, lookToward(game, g.x + 6, g.z + 6, g.x - 1, g.z), 0.2);
+  eyeAt(game, g.x + 7.5, g.y + 1.6, g.z + 10.5, lookToward(game, g.x + 7.5, g.z + 10.5, g.x - 1, g.z - 1), 0.3);
   game.refreshTarget();
 }
 
 function stageIsland(game) {
   game.reset();
-  seed(game, -1, 0, 'fern', 2);
-  seed(game, 1, 0, 'moss', 2);
-  seed(game, 0, 1, 'glowcap', 1, true);
+  seedGarden(game);
   const g = garden(game);
-  let best = { x: g.x - 16, z: g.z + 15, top: -1 };
-  for (let z = 6; z < game.world.size - 6; z += 2) {
-    for (let x = 6; x < game.world.size - 6; x += 2) {
-      const top = game.world.topAt(x, z);
-      if (game.world.get(x, top, z) !== 1) continue;
-      const dist = Math.hypot(x - g.x, z - g.z);
-      if (dist < 14 || dist > 26) continue;
-      if (top > best.top) best = { x, z, top };
-    }
-  }
+  blightTo(game, 22);
   game.run.season = 151;
   game.run.water = WATER_CAP;
-  game.run.message = 'The island is wild — break ferns, boulders and glowshrooms for seeds';
+  game.run.blightStage = 2;
+  game.run.message = 'Blight is creeping in from the shore';
   game.run.messageTime = 4;
   game.run.mode = MODE_PLAY;
-  camera(game, best.x + 0.5, best.z + 0.5, 0, lookToward(game, best.x, best.z, g.x, g.z), -0.14);
+  eyeAt(game, g.x + 16, g.y + 12, g.z + 16, lookToward(game, g.x + 16, g.z + 16, g.x, g.z - 4), -0.22);
   game.refreshTarget();
 }
 

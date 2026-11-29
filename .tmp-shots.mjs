@@ -50,11 +50,13 @@ const evaluate = async (expression) => {
 
 await send('Page.enable');
 await send('Runtime.enable');
-await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
+await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false });
 
-const scenes = (process.argv[2] ?? 'start,play,tree,end').split(',');
+// Scene name -> screenshot file name (the first by name is the cover).
+const scenes = (process.argv[2] ?? '1-start,2-play,3-tree,4-end').split(',');
 for (const name of scenes) {
-  await send('Page.navigate', { url: `http://127.0.0.1:8080/index.html?shot=${name}&seed=7` });
+  const scene = name.replace(/^\d-/, '');
+  await send('Page.navigate', { url: `http://127.0.0.1:8080/index.html?shot=${scene}&seed=7` });
   let ready = false;
   for (let i = 0; i < 120; i += 1) {
     ready = await evaluate('window.__shotReady === true').catch(() => false);
@@ -63,8 +65,8 @@ for (const name of scenes) {
   }
   await sleep(300);
   const error = await evaluate('!document.getElementById("error").classList.contains("hidden")');
-  const out = await send('Page.captureScreenshot', { format: 'png' });
-  writeFileSync(`.tmp-shot-${name}.png`, Buffer.from(out.result.data, 'base64'));
+  const out = await send('Page.captureScreenshot', { format: 'jpeg', quality: 92 });
+  writeFileSync(`screenshots/${name}.jpg`, Buffer.from(out.result.data, 'base64'));
   console.log(name, 'ready:', ready, 'error:', error);
 }
 ws.close();

@@ -26,8 +26,10 @@
   #hud { position: absolute; inset: 0; pointer-events: none; font-size: 12px; letter-spacing: 0.12em; }
   .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 9px 13px; backdrop-filter: blur(5px); box-shadow: 0 8px 24px rgba(0,0,0,0.18); }
   .label { display: block; font-size: 9px; letter-spacing: 0.22em; opacity: 0.66; margin-bottom: 5px; }
-  #goal { position: absolute; left: 22px; top: 20px; min-width: 206px; }
+  #goal { position: absolute; left: 22px; top: 20px; min-width: 232px; max-width: 264px; }
   #goal .row { display: flex; align-items: center; gap: 10px; }
+  #nextStep { margin-top: 9px; padding-top: 7px; border-top: 1px solid var(--line); font-size: 10.5px; line-height: 1.45; letter-spacing: 0.03em; color: var(--amber); }
+  #nextStep b { display: block; font-size: 8.5px; letter-spacing: 0.24em; color: rgba(246,239,220,0.55); margin-bottom: 2px; font-weight: 600; }
   #bloomPips { display: flex; gap: 5px; }
   .pip { width: 10px; height: 10px; border-radius: 50% 0 50% 50%; transform: rotate(45deg); background: rgba(246,239,220,0.14); border: 1px solid rgba(246,239,220,0.28); transition: background 0.25s, box-shadow 0.25s; }
   .pip.on { background: var(--leaf); border-color: #d5f6b5; box-shadow: 0 0 9px rgba(169,224,126,0.7); }
@@ -43,6 +45,13 @@
   #can { position: absolute; right: 22px; top: 20px; min-width: 148px; }
   #can .row { display: flex; align-items: center; gap: 4px; }
   #can .hint { margin-top: 5px; font-size: 9px; letter-spacing: 0.08em; opacity: 0.55; }
+  #blight { position: absolute; left: 22px; bottom: 20px; min-width: 208px; border-color: rgba(180,120,220,0.34); }
+  #blightTrack { height: 6px; border-radius: 4px; background: rgba(246,239,220,0.14); overflow: hidden; }
+  #blightBar { height: 100%; width: 0%; border-radius: 4px; background: linear-gradient(90deg, #6a3a8f, #a95ed0); transition: width 0.4s linear; }
+  #blight .hint { margin-top: 6px; font-size: 9.5px; letter-spacing: 0.09em; color: rgba(214,178,240,0.9); text-transform: uppercase; letter-spacing: 0.22em; }
+  #blight.warn { border-color: rgba(190,90,220,0.85); box-shadow: 0 0 18px rgba(150,60,200,0.55); animation: blightPulse 1.6s ease-in-out infinite; }
+  #blight.warn #blightBar { background: linear-gradient(90deg, #8a4fb0, #e060d0); }
+  @keyframes blightPulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
 
   #crosshair { position: absolute; left: 50%; top: 50%; width: 22px; height: 22px; margin: -11px 0 0 -11px; border: 1px solid rgba(255,255,255,0.6); border-radius: 50%; pointer-events: none; }
   #crosshair::after { content: ""; position: absolute; left: 50%; top: 50%; width: 3px; height: 3px; margin: -1.5px 0 0 -1.5px; background: #fff; border-radius: 50%; box-shadow: 0 0 4px rgba(0,0,0,0.7); }
@@ -95,8 +104,9 @@
 
   <div id="hud" class="hidden">
     <div id="goal" class="card">
-      <span class="label">CROWN BLOOMS</span>
+      <span class="label">SEASON GOAL · 6 CROWN BLOOMS</span>
       <div class="row"><div id="bloomPips"></div><span id="bloomCount">0 / 6</span></div>
+      <div id="nextStep"><b>NEXT</b><span id="nextStepText">Break wild ferns and boulders for seeds</span></div>
     </div>
     <div id="season" class="card">
       <span class="label">SEASON</span>
@@ -107,6 +117,12 @@
       <span class="label">WATERING CAN</span>
       <div class="row"><div id="waterPips"></div></div>
       <div class="hint">step in the pond to refill</div>
+    </div>
+    <div id="blight" class="card">
+      <span class="label">BLIGHT · THE SHORE IS TURNING PURPLE</span>
+      <div id="blightTrack"><div id="blightBar"></div></div>
+      <div id="blightText" class="hint">the shore is still green</div>
+      <div id="blightWarn" class="hint" style="display:none">the blight is creeping inward — grow before it reaches your garden</div>
     </div>
   </div>
 
@@ -124,6 +140,8 @@
         Break wild ferns and boulders for <b>seeds</b>. Plant them in <b>soil plots</b>, water them with
         <b>E</b>, and watch each one climb sprout, sapling, bloom. A ripe plant gives its <b>blocks</b> —
         and an amberwood seed grows into a tree you can climb. Open <b>six Crown Blooms</b> before the season turns.
+        A <b>blight</b> creeps in from the shore in dark purple rings — break it back with left click before it
+        reaches your plants, or the garden is lost.
       </div>
       <div class="controls">
         <div><kbd>W A S D</kbd> walk</div><div><kbd>Mouse</kbd> look</div>

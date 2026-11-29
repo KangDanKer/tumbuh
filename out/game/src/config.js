@@ -1,6 +1,9 @@
 // Every tuning number and every kind of thing in TUMBUH: the island's size, the blocks and their
 // colours, the seeds and the plants they grow into, the items the player carries, the body and its
 // reach, the season's length and the number of blooms that ends it.
+import {
+  blightTendril, clearBurst, emberbloom, flower, glowshroom, grassTuft, pebble, waypost, wildFern,
+} from './models.js';
 
 /** The fixed simulation step, in seconds. */
 export const STEP = 1 / 60;
@@ -33,6 +36,20 @@ export const BOULDER = 10;
 export const FERN = 11;
 export const GLOWSHROOM = 12;
 export const BEDROCK = 13;
+export const LEAF_DARK = 14;
+export const BLIGHT = 15;
+export const BLIGHT_TENDRIL = 16;
+export const BLIGHT_VEIN = 17;
+export const BLIGHT_CROWN = 18;
+export const FLOWER_PINK = 19;
+export const FLOWER_PALE = 20;
+export const GRASS_TUFT = 21;
+export const PEBBLE = 22;
+export const MOTHER_WOOD = 23;
+export const MOTHER_LEAF = 24;
+export const SUNFRUIT = 25;
+export const WAYPOST = 26;
+export const EMBERBLOOM = 27;
 
 /** Parse "#rrggbb" into three floats; a block's faces are this colour times their own shade. */
 function rgb(hex) {
@@ -42,8 +59,9 @@ function rgb(hex) {
 
 /**
  * Each block kind: its name, whether it stops the player, whether it hides the faces behind it,
- * the shape the mesher draws (cube, cross or water), its three face colours and whether it glows.
- * `cross` blocks are the wild plants and a planted plant's early stages: they are not solid.
+ * the shape the mesher draws (cube, model or water), its three face colours and whether it glows.
+ * A `model` block is a small stack of voxel boxes inside its cell — the wild plants — and is not
+ * solid, so the player can walk through ferns and glowshrooms.
  */
 export const BLOCKS = [
   { name: 'Air', solid: false, opaque: false, shape: 'none' },
@@ -57,18 +75,35 @@ export const BLOCKS = [
   { name: 'Cushion Moss', solid: true, opaque: true, shape: 'cube', top: rgb('#82b45b'), side: rgb('#6f9d4a'), bottom: rgb('#5f8a3f') },
   { name: 'Glow Pod', solid: true, opaque: true, shape: 'cube', top: rgb('#b5f0e2'), side: rgb('#8fe6cf'), bottom: rgb('#75ccb8') },
   { name: 'Grey Boulder', solid: true, opaque: true, shape: 'cube', top: rgb('#7d9a5e'), side: rgb('#9aa2a9'), bottom: rgb('#858d94') },
-  { name: 'Wild Fern', solid: false, opaque: false, shape: 'cross', plantHeight: 0.8, top: rgb('#4e9a45') },
-  { name: 'Glowshroom', solid: false, opaque: false, shape: 'cross', plantHeight: 0.55, top: rgb('#a9ecff') },
+  { name: 'Wild Fern', solid: false, opaque: false, shape: 'model', voxels: wildFern(rgb('#4e9a45')) },
+  { name: 'Glowshroom', solid: false, opaque: false, shape: 'model', voxels: glowshroom(rgb('#cfe6bd'), rgb('#9fe8f2')) },
   { name: 'Deep Stone', solid: true, opaque: true, shape: 'cube', top: rgb('#6b7078'), side: rgb('#666b73'), bottom: rgb('#5d6269') },
+  { name: 'Deep Canopy', solid: true, opaque: true, shape: 'cube', top: rgb('#4d8f47'), side: rgb('#427c3e'), bottom: rgb('#376c34') },
+  { name: 'Creeping Blight', solid: true, opaque: true, shape: 'cube', top: rgb('#5d2f8a'), side: rgb('#3a1f5e'), bottom: rgb('#241536'), glow: true },
+  { name: 'Blight Vein', solid: true, opaque: true, shape: 'cube', top: rgb('#7a46b8'), side: rgb('#5a3296'), bottom: rgb('#3a2063') },
+  { name: 'Blight Crown', solid: true, opaque: true, shape: 'cube', top: rgb('#9a5ed8'), side: rgb('#7a46b8'), bottom: rgb('#5a3296'), glow: true },
+  { name: 'Blight Tendril', solid: false, opaque: false, shape: 'model', voxels: blightTendril(rgb('#9a5ed8')) },
+  { name: 'Pink Bells', solid: false, opaque: false, shape: 'model', voxels: flower(rgb('#e79ac0'), rgb('#fff0c8')) },
+  { name: 'Moon Daisies', solid: false, opaque: false, shape: 'model', voxels: flower(rgb('#cfe2f2'), rgb('#fff6cf')) },
+  { name: 'Meadow Tuft', solid: false, opaque: false, shape: 'model', voxels: grassTuft(rgb('#83bd5c')) },
+  { name: 'Field Stones', solid: false, opaque: false, shape: 'model', voxels: pebble(rgb('#8d9299'), rgb('#6f9d4a')) },
+  { name: 'Heartwood', solid: true, opaque: true, shape: 'cube', top: rgb('#a9793f'), side: rgb('#7d5228'), bottom: rgb('#6a4522') },
+  { name: 'Mother Canopy', solid: true, opaque: true, shape: 'cube', top: rgb('#4f9b45'), side: rgb('#3f8239'), bottom: rgb('#347030') },
+  { name: 'Sunfruit', solid: true, opaque: true, shape: 'cube', top: rgb('#ffe0a0'), side: rgb('#f2a94e'), bottom: rgb('#d98b39') },
+  { name: 'Waypost', solid: false, opaque: false, shape: 'model', voxels: waypost(rgb('#8a5f36'), rgb('#ffe9a8')) },
+  { name: 'Emberbloom', solid: false, opaque: false, shape: 'model', voxels: emberbloom(rgb('#ffb86a'), rgb('#ffe6a8')) },
+  { name: 'Blight Vein', solid: true, opaque: true, shape: 'cube', top: rgb('#7a46b8'), side: rgb('#5a3296'), bottom: rgb('#3a2063') },
+  { name: 'Blight Crown', solid: true, opaque: true, shape: 'cube', top: rgb('#9a5ed8'), side: rgb('#7a46b8'), bottom: rgb('#5a3296'), glow: true },
+  { name: 'Clear', solid: false, opaque: false, shape: 'model', voxels: clearBurst(rgb('#9fe8f2'), rgb('#b8e05a')) },
 ];
 
 /** The five seeds: what a mature plant gives back, and how big and what colour it grows. */
 export const SEEDS = {
-  fern: { name: 'Fern', grown: 'Fern Frond', color: '#5aa84e', height: 1.05, yield: { leaf: 2, fernSeed: 1 } },
-  stonebud: { name: 'Stonebud', grown: 'Grey Stone', color: '#a9b0b7', height: 0.8, yield: { stone: 3, stonebudSeed: 1 } },
-  moss: { name: 'Moss', grown: 'Cushion Moss', color: '#7cae54', height: 0.7, yield: { moss: 2, mossSeed: 1 } },
-  amberwood: { name: 'Amberwood', grown: 'a climbable tree', color: '#b98548', height: 1.2, tree: true },
-  glowcap: { name: 'Glowcap', grown: 'Glow Pod', color: '#8fe6cf', height: 0.95, yield: { glow: 2, glowcapSeed: 1 } },
+  fern: { name: 'Fern', grown: 'Fern Frond', color: '#5aa84e', bark: '#3f6b34', bloom: '#c8f08a', height: 1.05, yield: { leaf: 2, fernSeed: 1 } },
+  stonebud: { name: 'Stonebud', grown: 'Grey Stone', color: '#a9b0b7', bark: '#6f7378', bloom: '#e2eadf', height: 0.8, yield: { stone: 3, stonebudSeed: 1 } },
+  moss: { name: 'Moss', grown: 'Cushion Moss', color: '#7cae54', bark: '#4f7a36', bloom: '#d7f0a0', height: 0.7, yield: { moss: 2, mossSeed: 1 } },
+  amberwood: { name: 'Amberwood', grown: 'a climbable tree', color: '#5aa84e', bark: '#9a6b41', bloom: '#ffd27a', height: 1.2, tree: true },
+  glowcap: { name: 'Glowcap', grown: 'Glow Pod', color: '#8fe6cf', bark: '#5f8f86', bloom: '#c4f4e4', height: 0.95, yield: { glow: 2, glowcapSeed: 1 } },
 };
 
 /** The ten hotbar items: five seeds, then five blocks; keys 1-9 and 0 choose them. */
@@ -112,8 +147,22 @@ export const DROPS = {
   [MOSS]: [['moss', 1], ['mossSeed', 1]],
   [GLOW]: [['glow', 1]],
   [BOULDER]: [['stone', 2], ['stonebudSeed', 1]],
+  [LEAF_DARK]: [['leaf', 1]],
   [FERN]: [['leaf', 1], ['fernSeed', 1]],
   [GLOWSHROOM]: [['glow', 1], ['glowcapSeed', 1]],
+  [BLIGHT]: [],
+  [BLIGHT_TENDRIL]: [],
+  [BLIGHT_VEIN]: [],
+  [BLIGHT_CROWN]: [],
+  [FLOWER_PINK]: [['fernSeed', 1]],
+  [FLOWER_PALE]: [['mossSeed', 1]],
+  [GRASS_TUFT]: [],
+  [PEBBLE]: [['stone', 1]],
+  [MOTHER_WOOD]: [['wood', 2]],
+  [MOTHER_LEAF]: [['leaf', 2]],
+  [SUNFRUIT]: [['glow', 2]],
+  [WAYPOST]: [['wood', 2]],
+  [EMBERBLOOM]: [['glow', 1]],
 };
 export const LEAF_SEED_CHANCE = 0.35;
 

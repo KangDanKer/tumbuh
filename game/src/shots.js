@@ -136,7 +136,7 @@ function stageTree(game) {
   game.run.message = 'An amberwood tree climbs out of the soil';
   game.run.messageTime = 3;
   game.run.mode = MODE_PLAY;
-  eyeAt(game, g.x + 5.5, g.y + 3.2, g.z + 7.5, lookToward(game, g.x + 5.5, g.z + 7.5, g.x - 1, g.z - 2), 0.18);
+  eyeAt(game, g.x + 7.5, g.y + 1.6, g.z + 10.5, lookToward(game, g.x + 7.5, g.z + 10.5, g.x - 1, g.z - 1), 0.3);
   game.refreshTarget();
 }
 

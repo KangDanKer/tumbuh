@@ -3,7 +3,7 @@
 // the blocks it grew; an amberwood seed spends its maturity growing a real tree of wood and leaves
 // into the world instead, with spiral steps so the player can climb it. The module keeps the plots
 // and their plants; the world only knows the soil blocks underneath.
-import { AIR, GROW_TIME, LEAF, SEEDS, SOIL, WOOD } from './config.js';
+import { AIR, GROW_TIME, SEEDS, SOIL } from './config.js';
 
 export function createGrowth(world, events = {}) {
   const plots = new Map();
@@ -61,31 +61,18 @@ export function createGrowth(world, events = {}) {
     if (events.onMature) events.onMature(plot, spec);
   }
 
+  /** A small seeded roll, so the same plot always grows the same tree. */
+  function plotRoll(x, z) {
+    let h = (Math.imul(x, 73856093) ^ Math.imul(z, 19349663)) | 0;
+    return () => {
+      h = (Math.imul(h, 1103515245) + 12345) | 0;
+      return ((h >>> 8) & 0xffffff) / 0x1000000;
+    };
+  }
+
   /** Grow an amberwood seed into a climbable tree in the world, then free the plot. */
   function growTree(plot) {
-    const { x, z } = plot;
-    const base = plot.y + 1;
-    const trunk = 4 + ((x * 3 + z) % 2);
-    for (let i = 0; i < trunk; i += 1) if (world.get(x, base + i, z) === AIR) world.set(x, base + i, z, WOOD);
-    // Spiral steps: alternate sides, one block higher each time, so the player can jump up.
-    for (let i = 1; i <= 4; i += 1) {
-      const sx = x + (i % 2 === 0 ? -1 : 1);
-      if (world.get(sx, base + i, z) === AIR) world.set(sx, base + i, z, WOOD);
-    }
-    const crown = base + trunk;
-    for (let dy = -1; dy <= 2; dy += 1) {
-      const r = dy >= 2 ? 1 : 2;
-      for (let dz = -r; dz <= r; dz += 1) {
-        for (let dx = -r; dx <= r; dx += 1) {
-          if (dx === 0 && dz === 0 && dy < 2) continue;
-          if (Math.abs(dx) === r && Math.abs(dz) === r) continue;
-          const lx = x + dx;
-          const lz = z + dz;
-          const ly = crown + dy;
-          if (world.get(lx, ly, lz) === AIR) world.set(lx, ly, lz, LEAF);
-        }
-      }
-    }
+    world.growTree(plot.x, plot.y + 1, plot.z, { steps: true, random: plotRoll(plot.x, plot.z) });
     if (events.onTree) events.onTree(plot);
   }
 
@@ -100,6 +87,15 @@ export function createGrowth(world, events = {}) {
   function remove(plot) {
     if (plot) plot.plant = null;
     plots.delete(at(plot.x, plot.y, plot.z));
+  }
+
+  /** The blight takes a plant: it shrivels where it stands and the plot is left bare. */
+  function wilt(plot) {
+    if (!plot || !plot.plant) return false;
+    const seed = plot.plant.seed;
+    plot.plant = null;
+    if (events.onWilt) events.onWilt(plot, seed);
+    return true;
   }
 
   function update(dt) {
@@ -121,7 +117,24 @@ export function createGrowth(world, events = {}) {
     plots.clear();
   }
 
-  return { plots, plotAt, addPlot, plantAt, water, setStage, harvest, remove, update, clear };
+  function plantsMaturing() {
+    const out = [];
+    for (const plot of plots.values()) {
+      if (!plot || !plot.plant) continue;
+      if (plot.plant.stage < 2) out.push(plot);
+    }
+    return out;
+  }
+
+  function anyWatered() {
+    for (const plot of plots.values()) {
+      if (!plot || !plot.plant) continue;
+      if (plot.plant.watered) return true;
+    }
+    return false;
+  }
+
+  return { plots, plotAt, addPlot, plantAt, water, setStage, harvest, remove, wilt, update, clear, plantsMaturing, anyWatered };
 }
 
 /** Small helper so the game can name a plant's block without importing the seed table. */

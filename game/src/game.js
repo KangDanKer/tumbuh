@@ -31,7 +31,7 @@ export function formatSeason(seconds) {
 export function createGame(random) {
   const world = createWorld(random);
   const player = createPlayer(world);
-  const growth = createGrowth(world, { onMature, onTree, onPlant, onWater, onStage });
+  const growth = createGrowth(world, { onMature, onTree, onPlant, onWater, onStage, onWilt });
   const look = { yaw: 0, pitch: -0.16 };
   const inv = {};
   const run = {
@@ -177,7 +177,7 @@ export function createGame(random) {
   }
 
   function dropText(drops) {
-    return drops.map(([key, n]) => `+${n} ${ITEM_BY_KEY[key].name}`).join('  ');
+    return drops.map(([key, n]) => `+${n} ${ITEM_BY_KEY[key]?.name ?? key}`).join('  ');
   }
 
   function collect(id) {

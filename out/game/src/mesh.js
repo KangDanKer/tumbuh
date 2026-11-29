@@ -1,9 +1,12 @@
-// Turning block cells into triangles. Each 16x16 chunk gets three vertex lists: the opaque cubes,
-// the water (drawn translucent and last) and the wild cross-shaped plants. Only faces that touch
+// Turning block cells and voxel models into triangles. Each 16x16 chunk gets three vertex lists: the
+// opaque cubes, the water (drawn translucent and last) and the wild plants. Only faces that touch
 // see-through cells are emitted, and every corner is darkened by the solid cells beside it, which
-// gives the voxel edges their soft ambient shading without a texture.
-import { BLOCKS, GLOW, WATER } from './config.js';
+// gives the voxel edges their soft ambient shading without a texture. A plant model is a stack of
+// boxes inside one cell; its own hidden faces are dropped too, so a fern's fronds cost only what
+// shows.
+import { BLIGHT, BLOCKS, GLOW, SUNFRUIT, WATER } from './config.js';
 import { CHUNK } from './world.js';
+import { growthModel } from './models.js';
 
 const FACES = [
   { n: [1, 0, 0], o: [1, 0, 0], u: [0, 1, 0], v: [0, 0, 1], shade: 0.84, side: 'side' },
@@ -15,6 +18,7 @@ const FACES = [
 ];
 
 const AO = [1, 0.83, 0.69, 0.56];
+const EPS = 1e-6;
 
 function hash(x, y, z) {
   let h = (x * 374761393 + y * 668265263 + z * 2147483647) | 0;
@@ -43,7 +47,7 @@ function cornerAO(world, bx, by, bz, face, su, sv) {
 function emitFace(array, world, x, y, z, def, face, scaleY = 1) {
   const color = def[face.side];
   const tint = 0.965 + hash(x, y, z) * 0.055;
-  const emissive = def === BLOCKS[GLOW] ? 1.2 : 1;
+  const emissive = def === BLOCKS[GLOW] ? 1.2 : def === BLOCKS[SUNFRUIT] ? 1.16 : def === BLOCKS[BLIGHT] ? 0.92 : 1;
   const lightBase = face.shade * tint * emissive;
   const corners = [
     [0, 0, -1, -1],
@@ -65,27 +69,77 @@ function emitFace(array, world, x, y, z, def, face, scaleY = 1) {
   }
 }
 
-function emitCross(array, x, y, z, def, sway = 0) {
-  const h = def.plantHeight ?? 0.8;
-  const inset = 0.18;
-  const ax = x + inset;
-  const az = z + inset;
-  const bx = x + 1 - inset;
-  const bz = z + 1 - inset;
-  const color = def.top;
-  const add = (px, py, pz, shade) => pushVertex(array, px, py, pz, color, shade);
-  const top = y + h;
-  // Two diagonal quads crossing at the cell's middle, each shaded darker at its foot.
-  add(ax, y, az, 0.72); add(ax, top, az + sway, 1.05); add(bx, top, bz + sway, 1.05);
-  add(ax, y, az, 0.72); add(bx, top, bz + sway, 1.05); add(bx, y, bz, 0.72);
-  add(ax, y, bz, 0.72); add(ax, top, bz + sway, 1.05); add(bx, top, az + sway, 1.05);
-  add(ax, y, bz, 0.72); add(bx, top, az + sway, 1.05); add(bx, y, az, 0.72);
+// ---- voxel models ----------------------------------------------------------------------------
+
+/** Whether another box of the same model lies flat against this face and covers it whole. */
+function faceHidden(boxes, b, axis, dir) {
+  for (const other of boxes) {
+    if (other === b) continue;
+    if (axis === 0) {
+      if (dir > 0 ? Math.abs(other.x0 - b.x1) > EPS : Math.abs(other.x1 - b.x0) > EPS) continue;
+      if (other.y0 <= b.y0 + EPS && other.y1 >= b.y1 - EPS && other.z0 <= b.z0 + EPS && other.z1 >= b.z1 - EPS) return true;
+    } else if (axis === 1) {
+      if (dir > 0 ? Math.abs(other.y0 - b.y1) > EPS : Math.abs(other.y1 - b.y0) > EPS) continue;
+      if (other.x0 <= b.x0 + EPS && other.x1 >= b.x1 - EPS && other.z0 <= b.z0 + EPS && other.z1 >= b.z1 - EPS) return true;
+    } else {
+      if (dir > 0 ? Math.abs(other.z0 - b.z1) > EPS : Math.abs(other.z1 - b.z0) > EPS) continue;
+      if (other.x0 <= b.x0 + EPS && other.x1 >= b.x1 - EPS && other.y0 <= b.y0 + EPS && other.y1 >= b.y1 - EPS) return true;
+    }
+  }
+  return false;
+}
+
+/** Add every visible face of one model box, moved by the model's sway. */
+function emitBox(array, origin, b, boxes, swayX, swayZ) {
+  const size = [b.x1 - b.x0, b.y1 - b.y0, b.z1 - b.z0];
+  const lean = (b.y0 + b.y1) * 0.5;
+  const ox = origin[0] + b.x0 + swayX * lean;
+  const oy = origin[1] + b.y0;
+  const oz = origin[2] + b.z0 + swayZ * lean;
+  const glow = b.glow ?? 1;
+  FACES.forEach((face, index) => {
+    const axis = index === 0 || index === 1 ? 0 : index === 2 || index === 3 ? 1 : 2;
+    const dir = face.n[axis];
+    if (faceHidden(boxes, b, axis, dir)) return;
+    const corners = [[0, 0], [1, 0], [1, 1], [0, 1]];
+    const points = corners.map(([cu, cv]) => [
+      ox + (face.o[0] + face.u[0] * cu + face.v[0] * cv) * size[0],
+      oy + (face.o[1] + face.u[1] * cu + face.v[1] * cv) * size[1],
+      oz + (face.o[2] + face.u[2] * cu + face.v[2] * cv) * size[2],
+    ]);
+    for (const point of [points[0], points[1], points[2], points[0], points[2], points[3]]) {
+      pushVertex(array, point[0], point[1], point[2], b.c, face.shade * glow);
+    }
+  });
+}
+
+/** A whole model of boxes, in cell units, standing at a cell corner. */
+export function emitModel(array, x, y, z, boxes, swayX = 0, swayZ = 0) {
+  const origin = [x, y, z];
+  for (const b of boxes) emitBox(array, origin, b, boxes, swayX, swayZ);
+}
+
+/**
+ * One planted plant, swaying a little. Each stage is its own stack of solid blocks, and a mature
+ * tree stands three cells tall, so its canopy rises well above the soil plot it grew from.
+ */
+export function emitPlantModel(array, plot, plant, spec, time, rgb) {
+  const palette = {
+    leaf: rgb(spec.color),
+    bloom: rgb(spec.bloom ?? spec.color),
+    bark: rgb(spec.bark ?? spec.color),
+    tree: Boolean(spec.tree),
+  };
+  const boxes = growthModel(plant.stage, palette);
+  const amp = plant.stage === 2 ? 0.05 : plant.stage === 1 ? 0.035 : 0.018;
+  const sway = Math.sin(time * 1.6 + plot.x * 1.7 + plot.z * 0.9) * amp;
+  emitModel(array, plot.x, plot.y + 1.01, plot.z, boxes, sway, sway * 0.6);
 }
 
 export function buildChunk(world, cx, cz) {
   const solid = [];
   const water = [];
-  const cross = [];
+  const plants = [];
   const x0 = cx * CHUNK;
   const z0 = cz * CHUNK;
   for (let z = z0; z < z0 + CHUNK; z += 1) {
@@ -107,8 +161,8 @@ export function buildChunk(world, cx, cz) {
               emitFace(water, world, x, y, z, def, FACES[faceIndex], 0.88);
             }
           }
-        } else if (def.shape === 'cross') {
-          emitCross(cross, x, y, z, def);
+        } else if (def.shape === 'model') {
+          emitModel(plants, x, y, z, def.voxels);
         }
       }
     }
@@ -116,47 +170,6 @@ export function buildChunk(world, cx, cz) {
   return {
     solid: new Float32Array(solid),
     water: new Float32Array(water),
-    cross: new Float32Array(cross),
+    plants: new Float32Array(plants),
   };
-}
-
-/** One plant's crossed quads, taller and leaner with each stage, swaying a little at the top. */
-export function emitPlant(array, plot, plant, spec, time, rgb) {
-  const base = plot.y + 1.01;
-  const stage = plant.stage;
-  const height = stage === 0 ? 0.3 : stage === 1 ? 0.78 : spec.height;
-  const width = stage === 0 ? 0.14 : stage === 1 ? 0.2 : 0.28;
-  const bottom = stage === 0 ? '#8fd48a' : stage === 1 ? spec.color : spec.color;
-  const topColor = stage === 0 ? '#b7f0a8' : stage === 1 ? spec.color : spec.color;
-  const [br, bg, bb] = rgb(bottom);
-  const [tr, tg, tb] = rgb(topColor);
-  const sway = stage === 0 ? 0.01 : 0.04;
-  const lean = Math.sin(time * 1.6 + plot.x * 1.7 + plot.z * 0.9) * sway;
-  const cx = plot.x + 0.5;
-  const cz = plot.z + 0.5;
-  const glow = plant.mature ? (spec.color === '#8fe6cf' ? 1.35 : 1.06) : 1;
-  const quad = (x1, z1, x2, z2) => {
-    const tip = base + height;
-    array.push(x1, base, z1, br, bg, bb, 0.7);
-    array.push(x1, tip, z1 + lean, tr, tg, tb, glow);
-    array.push(x2, tip, z2 + lean, tr, tg, tb, glow);
-    array.push(x1, base, z1, br, bg, bb, 0.7);
-    array.push(x2, tip, z2 + lean, tr, tg, tb, glow);
-    array.push(x2, base, z2, br, bg, bb, 0.7);
-  };
-  quad(cx - width, cz - width, cx + width, cz + width);
-  quad(cx - width, cz + width, cx + width, cz - width);
-  if (plant.mature) {
-    // A little crown: three bright seed heads above the leaves, and a stem under them.
-    for (let i = 0; i < 3; i += 1) {
-      const angle = (i / 3) * Math.PI * 2 + plot.x;
-      const hx = cx + Math.cos(angle) * width * 0.7;
-      const hz = cz + Math.sin(angle) * width * 0.7;
-      const hy = base + height * (0.72 + i * 0.08);
-      const s = 0.09;
-      array.push(hx - s, hy, hz, tr, tg, tb, glow * 1.15);
-      array.push(hx, hy + s * 1.8, hz, 1, 1, 1, glow * 1.2);
-      array.push(hx + s, hy, hz, tr, tg, tb, glow * 1.15);
-    }
-  }
 }

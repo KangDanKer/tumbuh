@@ -1,8 +1,9 @@
-// The DOM layer above the canvas: the bloom count, season clock and watering can, the ten-slot
-// hotbar, the message and the aim prompt, the title screen, pause card and end card. It reads the
-// game each frame and only touches the page when a value actually changes.
+// The DOM layer above the canvas: the season goal with its bloom pips and the one step to take next,
+// the season clock, the watering can, the ten-slot hotbar, the message and the aim prompt, the title
+// screen, pause card and end card. It reads the game each frame and only touches the page when a
+// value actually changes.
 
-import { GOAL, ITEMS, WATER_CAP } from './config.js';
+import { GOAL, ITEMS, SEEDS, WATER_CAP } from './config.js';
 import { formatSeason, MODE_LOST, MODE_PAUSED, MODE_PLAY, MODE_TITLE, MODE_WON } from './game.js';
 
 export function createHud(game, handlers = {}) {
@@ -12,9 +13,14 @@ export function createHud(game, handlers = {}) {
     crosshair: $('crosshair'),
     pips: $('bloomPips'),
     bloomCount: $('bloomCount'),
+    nextStep: $('nextStepText'),
     seasonClock: $('seasonClock'),
     seasonBar: $('seasonBar'),
     waterPips: $('waterPips'),
+    blight: $('blight'),
+    blightBar: $('blightBar'),
+    blightText: $('blightText'),
+    blightWarn: $('blightWarn'),
     message: $('message'),
     prompt: $('prompt'),
     hotbar: $('hotbar'),
@@ -91,10 +97,12 @@ export function createHud(game, handlers = {}) {
       setText(el.endBody, 'endBody', `${run.blooms} of ${GOAL} Crown Blooms opened. Plant earlier, water in rounds, and keep the amberwood moving.`);
     }
     if (run.mode === MODE_WON || run.mode === MODE_LOST) {
-      setText(el.endStats, 'endStats', `${run.blooms} blooms · ${run.planted} planted · ${run.harvested} harvested · ${run.dug} blocks broken · ${run.placed} placed`);
+      const placed = run.placedPoints ? `${run.placed} placed · ${run.placedPoints} placed points` : `${run.placed} placed`;
+      setText(el.endStats, 'endStats', `${run.blooms} blooms · ${run.planted} planted · ${run.harvested} harvested · ${run.dug} blocks broken · ${placed}`);
     }
 
     setText(el.bloomCount, 'bloom', `${run.blooms} / ${GOAL}`);
+    if (playing) setText(el.nextStep, 'nextStep', nextObjective());
     for (let i = 0; i < bloomPips.length; i += 1) {
       const on = i < run.blooms;
       if (cache[`bp${i}`] !== on) {
@@ -109,6 +117,27 @@ export function createHud(game, handlers = {}) {
       cache.bar = width;
       el.seasonBar.style.width = width;
       el.seasonBar.classList.toggle('low', run.season < 30);
+    }
+    const blight = Math.max(0, Math.min(1, run.blight ?? 0));
+    const blightPct = Math.round(blight * 100);
+    if (cache.blight !== blightPct) {
+      cache.blight = blightPct;
+      el.blightBar.style.width = `${blightPct}%`;
+    }
+    const blightWarn = blight > 0.3;
+    if (cache.blightWarn !== blightWarn) {
+      cache.blightWarn = blightWarn;
+      el.blight.classList.toggle('warn', blightWarn);
+    }
+    setText(el.blightText, 'blightText', blight > 0.85 ? 'the blight is at the garden gate'
+      : blight > 0.6 ? 'blight across the meadow'
+        : blight > 0.3 ? 'blight in the meadow'
+          : blight > 0.04 ? 'blight on the shore'
+            : 'the shore is still green');
+    const warnShown = blight > 0.05;
+    if (cache['blightWarn'] !== warnShown) {
+      cache['blightWarn'] = warnShown;
+      el.blightWarn.style.display = warnShown ? '' : 'none';
     }
     for (let i = 0; i < waterPips.length; i += 1) {
       const on = i < run.water;
@@ -137,6 +166,23 @@ export function createHud(game, handlers = {}) {
     }
     if (playing) setText(el.prompt, 'prompt', promptText());
     else setText(el.prompt, 'prompt', '');
+  }
+
+  /**
+   * The single thing standing between this garden and its next bloom, read from the real run: seeds
+   * to find, a plot to plant, a watering, a harvest, or the pond when the can runs dry.
+   */
+  function nextObjective() {
+    const seeds = ITEMS.filter((item) => item.kind === 'seed' && (game.inv[item.key] ?? 0) > 0);
+    const plants = [...game.growth.plots.values()].filter((plot) => plot.plant);
+    const thirsty = plants.find((plot) => !plot.plant.mature && !plot.plant.watered);
+    const ripe = plants.find((plot) => plot.plant.mature);
+    if (!seeds.length) return 'Break wild ferns and boulders for seeds';
+    if (ripe) return 'Left-click the ripe plant to harvest its blocks';
+    if (thirsty) return `Aim at a plant and press E to water it (${game.run.water} left in the can)`;
+    if (game.run.water <= 0) return 'Step into the pond to refill the can';
+    if (!plants.length) return `Right-click a soil plot to plant (${seeds[0].name} · key ${ITEMS.indexOf(seeds[0]) + 1})`;
+    return `Water a plant to start its next stage, then harvest it for ${SEEDS[seeds[0].seed].yield ? 'blocks' : 'a tree'}`;
   }
 
   function promptText() {
