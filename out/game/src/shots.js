@@ -80,17 +80,32 @@ function seedGarden(game) {
   seed(game, 0, -1, 'moss', 1);
 }
 
+/**
+ * The title screen's view: the camera hangs high to the south-east and looks down at about fifty
+ * degrees, so the whole island is in frame while the trunks, canopies, terraces, waterfall and pond
+ * still show their sides. The island sits right of centre, where the title's dark gradient does not
+ * reach, so the text on the left stays readable.
+ */
+export function titleView(game) {
+  const { motherTree } = game.world.state;
+  // Eye over the south-east water; aim a little west of the island so it lands right of frame centre.
+  game.player.teleport(motherTree.x + 18, 70, motherTree.z + 41);
+  game.look.yaw = -0.74;
+  game.look.pitch = -0.84;
+}
+
 function stageStart(game) {
   game.reset();
   seedGarden(game);
   const g = garden(game);
   buildLamp(game, g.x + 4, g.z + 3);
-  // The cover: the garden in the foreground and the Mother Tree filling the frame behind it.
+  // The cover: the whole island from above, the blight already biting the shore.
+  blightTo(game, 24);
   game.run.season = SEASON;
   game.run.message = '';
   game.run.messageTime = 0;
   game.run.mode = MODE_TITLE;
-  camera(game, g.x - 9.5, g.z + 9.5, 0.2, lookToward(game, g.x - 9.5, g.z + 9.5, g.x + 2.5, g.z - 9), 0.16);
+  titleView(game);
 }
 
 function stagePlay(game) {

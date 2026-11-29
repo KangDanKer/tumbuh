@@ -9,7 +9,7 @@ import { createHud } from './hud.js';
 import { createInput, releaseLock, requestLock } from './input.js';
 import { createAudio } from './audio.js';
 import { createParticles } from './particles.js';
-import { stageShot } from './shots.js';
+import { stageShot, titleView } from './shots.js';
 
 const canvas = document.getElementById('game');
 const params = new URLSearchParams(window.location.search);
@@ -128,10 +128,7 @@ if (game && renderer && shotName) {
     const pressed = input.takeFrame();
     const { run } = game;
 
-    if (run.mode === MODE_TITLE) {
-      game.look.yaw = 0.2 + Math.sin(elapsed * 0.13) * 0.14;
-      game.look.pitch = -0.22;
-    }
+    if (run.mode === MODE_TITLE) titleView(game);
 
     if (run.mode === MODE_PLAY) {
       game.look.yaw = input.state.yaw;

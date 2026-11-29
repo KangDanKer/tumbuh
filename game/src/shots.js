@@ -89,9 +89,9 @@ function seedGarden(game) {
 export function titleView(game) {
   const { motherTree } = game.world.state;
   // Eye over the south-east water; aim a little west of the island so it lands right of frame centre.
-  game.player.teleport(motherTree.x + 18, 66, motherTree.z + 39);
+  game.player.teleport(motherTree.x + 18, 70, motherTree.z + 41);
   game.look.yaw = -0.74;
-  game.look.pitch = -0.87;
+  game.look.pitch = -0.84;
 }
 
 function stageStart(game) {
