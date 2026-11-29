@@ -2,7 +2,7 @@
 // sun, distance fog the colour of the sky, translucent pond water, the wild plants and the swaying
 // planted plants as voxel models, the block or seed in the gardener's hand, and a bright outline on
 // whatever the crosshair is aimed at. The DOM HUD sits above it; this file only paints the world.
-import { BLOCKS, FERN, FOG, GLOW, GLOWSHROOM, FOV, ITEMS, SEEDS, SKY } from './config.js';
+import { BLOCKS, FERN, FOG, GLOW, GLOWSHROOM, FOV, ITEMS, SEEDS, SKY, WATER, WORLD } from './config.js';
 import { MODE_PLAY } from './game.js';
 import { buildChunk, emitPlantModel } from './mesh.js';
 import { createGL, createProgram, resizeCanvas, upload } from './gl.js';
@@ -15,13 +15,15 @@ attribute float aLight;
 uniform mat4 uViewProjection;
 uniform vec3 uEye;
 uniform float uFogMix;
+uniform float uFogStart;
+uniform float uFogRange;
 varying vec3 vColor;
 varying float vFog;
 void main() {
   gl_Position = uViewProjection * vec4(aPosition, 1.0);
   vColor = aColor * aLight;
   float dist = length(aPosition - uEye);
-  vFog = clamp((dist - 26.0) / 40.0, 0.0, 1.0) * uFogMix;
+  vFog = clamp((dist - uFogStart) / uFogRange, 0.0, 1.0) * uFogMix;
 }`;
 
 const FRAGMENT = `
@@ -45,6 +47,25 @@ const STEM = rgb('#a9d98a');
 /** How bright each face of a first-person box is, so it reads as a lit solid. */
 const FACE_LIGHT = { top: 1.12, front: 1.0, side: 0.84, back: 0.72, bottom: 0.6 };
 const HIGHLIGHT = [1, 0.98, 0.78];
+/** The open sea beyond the world's square of water blocks, so a high view has no hard edge to the sky. */
+const SEA = (() => {
+  const top = BLOCKS[WATER].top;
+  const colour = top.map((n) => Math.min(1, n * 1.12));
+  const y = WORLD.sea + 1;
+  const far = 240;
+  const quad = (x0, z0, x1, z1) => {
+    const data = [];
+    const corners = [[x0, z0], [x0, z1], [x1, z1], [x0, z0], [x1, z1], [x1, z0]];
+    for (const [x, z] of corners) data.push(x, y, z, ...colour, 1);
+    return data;
+  };
+  return new Float32Array([
+    ...quad(-far, -far, far, 0),
+    ...quad(-far, WORLD.size, far, far),
+    ...quad(-far, 0, 0, WORLD.size),
+    ...quad(WORLD.size, 0, far, WORLD.size),
+  ]);
+})();
 const SUN_DIR = (() => {
   const v = [-0.55, 0.62, -0.56];
   const l = Math.hypot(...v);
@@ -62,6 +83,8 @@ export function createRenderer(canvas) {
     viewProjection: gl.getUniformLocation(program, 'uViewProjection'),
     eye: gl.getUniformLocation(program, 'uEye'),
     fogMix: gl.getUniformLocation(program, 'uFogMix'),
+    fogStart: gl.getUniformLocation(program, 'uFogStart'),
+    fogRange: gl.getUniformLocation(program, 'uFogRange'),
     fogColor: gl.getUniformLocation(program, 'uFogColor'),
     alpha: gl.getUniformLocation(program, 'uAlpha'),
   };
@@ -70,6 +93,9 @@ export function createRenderer(canvas) {
   const viewProjection = new Float32Array(16);
   const chunks = new Map();
   const plantBuffer = gl.createBuffer();
+  const seaBuffer = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, seaBuffer);
+  gl.bufferData(gl.ARRAY_BUFFER, SEA, gl.STATIC_DRAW);
   let plantCount = 0;
 
   function uploadPart(entry, name, data) {
@@ -365,6 +391,10 @@ export function createRenderer(canvas) {
 
     const eye = game.player.eye();
     const forward = cameraForward(game.look.yaw, game.look.pitch);
+    // Haze is measured from the eye: from a high vantage the whole island is far away, so the fog
+    // starts further out instead of turning the vista into a sheet of sky. At eye level it is unchanged.
+    const lift = Math.max(0, eye[1] - 24);
+
     perspective(projection, FOV, width / height, 0.08, 220);
     lookAt(view, eye, forward, [0, 1, 0]);
     multiply(viewProjection, projection, view);
@@ -373,6 +403,8 @@ export function createRenderer(canvas) {
     gl.uniformMatrix4fv(loc.viewProjection, false, viewProjection);
     gl.uniform3fv(loc.eye, eye);
     gl.uniform3fv(loc.fogColor, FOG);
+    gl.uniform1f(loc.fogStart, 26 + lift * 2.2);
+    gl.uniform1f(loc.fogRange, 40 + lift * 1.6);
     gl.uniform1f(loc.fogMix, 1);
     gl.uniform1f(loc.alpha, 1);
 
@@ -382,6 +414,7 @@ export function createRenderer(canvas) {
     drawSun(eye, forward);
 
     for (const entry of chunks.values()) drawChunkPart(entry, 'solid', gl.TRIANGLES);
+    drawPart(seaBuffer, SEA.length / 7, gl.TRIANGLES);
     for (const entry of chunks.values()) drawChunkPart(entry, 'plants', gl.TRIANGLES);
     drawPlants(game, time);
 
