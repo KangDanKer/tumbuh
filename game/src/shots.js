@@ -81,15 +81,17 @@ function seedGarden(game) {
 }
 
 /**
- * The title screen's view: high over the island looking down, so the terraces, the garden, the pond,
- * the Mother Tree and the blight on the shore are all in one frame. The island sits right of centre,
- * where the title's dark gradient does not reach, so the text on the left stays readable.
+ * The title screen's view: the camera hangs high to the south-east and looks down at about fifty
+ * degrees, so the whole island is in frame while the trunks, canopies, terraces, waterfall and pond
+ * still show their sides. The island sits right of centre, where the title's dark gradient does not
+ * reach, so the text on the left stays readable.
  */
 export function titleView(game) {
   const { motherTree } = game.world.state;
-  game.player.teleport(motherTree.x - 9, 70, motherTree.z + 8);
-  game.look.yaw = 0;
-  game.look.pitch = -1.43;
+  // Eye over the south-east water; aim a little west of the island so it lands right of frame centre.
+  game.player.teleport(motherTree.x + 18, 66, motherTree.z + 39);
+  game.look.yaw = -0.74;
+  game.look.pitch = -0.87;
 }
 
 function stageStart(game) {

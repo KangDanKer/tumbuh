@@ -18,22 +18,29 @@ uniform float uFogMix;
 uniform float uFogStart;
 uniform float uFogRange;
 varying vec3 vColor;
-varying float vFog;
+varying vec3 vWorld;
 void main() {
   gl_Position = uViewProjection * vec4(aPosition, 1.0);
   vColor = aColor * aLight;
-  float dist = length(aPosition - uEye);
-  vFog = clamp((dist - uFogStart) / uFogRange, 0.0, 1.0) * uFogMix;
+  vWorld = aPosition;
 }`;
 
 const FRAGMENT = `
 precision mediump float;
 uniform vec3 uFogColor;
 uniform float uAlpha;
+uniform vec3 uEye;
+uniform float uFogMix;
+uniform float uFogStart;
+uniform float uFogRange;
 varying vec3 vColor;
-varying float vFog;
+varying vec3 vWorld;
 void main() {
-  gl_FragColor = vec4(mix(vColor, uFogColor, vFog), uAlpha);
+  // Haze per fragment, not per vertex: the sea is a few vast triangles whose far corners would
+  // otherwise wash the whole sheet, seam and all, in the far colour.
+  float dist = length(vWorld - uEye);
+  float fog = clamp((dist - uFogStart) / uFogRange, 0.0, 1.0) * uFogMix;
+  gl_FragColor = vec4(mix(vColor, uFogColor, fog), uAlpha);
 }`;
 
 function rgb(hex) {
@@ -47,24 +54,20 @@ const STEM = rgb('#a9d98a');
 /** How bright each face of a first-person box is, so it reads as a lit solid. */
 const FACE_LIGHT = { top: 1.12, front: 1.0, side: 0.84, back: 0.72, bottom: 0.6 };
 const HIGHLIGHT = [1, 0.98, 0.78];
-/** The open sea beyond the world's square of water blocks, so a high view has no hard edge to the sky. */
+/**
+ * The open sea under and beyond the world's square of water blocks, so a high view has no hard edge
+ * to the sky. It lies a hair below the top of the water blocks and wears their colour, so the world's
+ * translucent water blends over it into one unbroken sheet instead of a brighter panel beside it.
+ */
 const SEA = (() => {
-  const top = BLOCKS[WATER].top;
-  const colour = top.map((n) => Math.min(1, n * 1.12));
-  const y = WORLD.sea + 1;
+  const colour = BLOCKS[WATER].top;
+  const y = WORLD.sea + 0.94;
   const far = 240;
-  const quad = (x0, z0, x1, z1) => {
-    const data = [];
-    const corners = [[x0, z0], [x0, z1], [x1, z1], [x0, z0], [x1, z1], [x1, z0]];
-    for (const [x, z] of corners) data.push(x, y, z, ...colour, 1);
-    return data;
-  };
-  return new Float32Array([
-    ...quad(-far, -far, far, 0),
-    ...quad(-far, WORLD.size, far, far),
-    ...quad(-far, 0, 0, WORLD.size),
-    ...quad(WORLD.size, 0, far, WORLD.size),
-  ]);
+  const data = [];
+  for (const [x, z] of [[-far, -far], [-far, far], [far, far], [-far, -far], [far, far], [far, -far]]) {
+    data.push(x, y, z, ...colour, 1);
+  }
+  return new Float32Array(data);
 })();
 const SUN_DIR = (() => {
   const v = [-0.55, 0.62, -0.56];
