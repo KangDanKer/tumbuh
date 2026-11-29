@@ -32,6 +32,10 @@ try {
   fail(error);
 }
 
+// `?debug` hands the live game and its input to a console or a test harness; without it nothing is exposed.
+const debug = params.has('debug');
+if (game && debug) window.__game = game;
+
 if (game && renderer && shotName) {
   stageShot(shotName, game);
   const hud = createHud(game, {});
@@ -54,6 +58,7 @@ if (game && renderer && shotName) {
   game.events.particles = (kind, x, y, z) => particles.burst(kind, x, y, z);
   game.events.input = (view, hovered, pointer) => input.link(view, pointer);
   const input = createInput(canvas);
+  if (debug) window.__input = input;
   input.state.yaw = game.look.yaw;
   input.state.pitch = game.look.pitch;
 

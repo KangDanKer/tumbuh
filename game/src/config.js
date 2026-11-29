@@ -50,14 +50,6 @@ export const MOTHER_LEAF = 24;
 export const SUNFRUIT = 25;
 export const WAYPOST = 26;
 export const EMBERBLOOM = 27;
-export const FLOWER_PALE = 18;
-export const GRASS_TUFT = 19;
-export const PEBBLE = 20;
-export const MOTHER_WOOD = 21;
-export const MOTHER_LEAF = 22;
-export const SUNFRUIT = 23;
-export const WAYPOST = 24;
-export const EMBERBLOOM = 25;
 
 /** Parse "#rrggbb" into three floats; a block's faces are this colour times their own shade. */
 function rgb(hex) {

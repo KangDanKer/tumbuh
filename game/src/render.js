@@ -396,7 +396,7 @@ export function createRenderer(canvas) {
 
     drawParticles(particles, forward);
     drawHighlight(game.currentTarget());
-    if (game.run.mode === MODE_PLAY && renderer.gl.getParameter(renderer.gl.POINTER_LOCK) !== null) drawHeldItem(game, width, height);
+    if (game.run.mode === MODE_PLAY) drawHeldItem(game, width, height);
   }
 
   return { draw, gl };
