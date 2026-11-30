@@ -4,7 +4,7 @@
 // camera. Nothing is drawn by hand; the renderer paints these scenes exactly as it paints play.
 import { MODE_PLAY, MODE_TITLE, MODE_WON } from './game.js';
 import {
-  AIR, GLOW, GOAL, GRASS, LEAF, LEAF_DARK, SEASON, STONE, SUNFRUIT, WATER_CAP, WOOD,
+  AIR, DIRT, GLOW, GOAL, GRASS, LEAF, LEAF_DARK, SEASON, STONE, SUNFRUIT, WATER_CAP, WOOD,
   EMBERBLOOM, FERN, FLOWER_PALE, FLOWER_PINK, GLOWSHROOM, GRASS_TUFT, MOSS,
 } from './config.js';
 
