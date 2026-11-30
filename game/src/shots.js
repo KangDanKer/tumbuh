@@ -1,4 +1,4 @@
-// The screenshot scenes behind ?shot=start|play|tree|island|end: each starts a fresh island from the
+// The screenshot scenes behind ?shot=cover|start|play|tree|island|end: each starts a fresh island from the
 // seed, tends the real garden with the game's own growth rules (sprouts, saplings, blooms and a
 // fully grown amberwood tree), places a few blocks, pushes the blight in from the shore and sets the
 // camera. Nothing is drawn by hand; the renderer paints these scenes exactly as it paints play.
@@ -170,6 +170,57 @@ function stageIsland(game) {
   game.refreshTarget();
 }
 
+/** A can's worth of water thrown over one plot and frozen mid-arc, for a still that shows the tending. */
+function spray(game, particles, dx, dz) {
+  if (!particles) return;
+  const plot = plotFor(game, dx, dz);
+  if (!plot) return;
+  for (let i = 0; i < 5; i += 1) {
+    particles.burst('water', plot.x + 0.5, plot.y + 2.35 - i * 0.09, plot.z + 0.8);
+    particles.update(0.05);
+  }
+}
+
+/**
+ * The cover: a wide, pulled-back look south across the garden bed. One fern's whole climb stands in
+ * the front row, a sprout, a sapling and a bloom; the can's water is in the air over the sapling,
+ * and the purple blight is eating the island's far shore behind them. The HUD keeps only the goal,
+ * the season clock and the cover's one line of words (see the shot-cover rules in index.html).
+ */
+function stageCover(game, particles) {
+  game.reset();
+  // Bloom, sapling, sprout: the same fern at all three stages along the front row, biggest on the
+  // frame's left (the camera looks south, so the world's +x is the frame's left). The bed right
+  // behind them is left bare, so each stage stands clear against the lawn instead of in a thicket.
+  seed(game, 1, -2, 'fern', 2);
+  seed(game, 0, -2, 'fern', 1, true);
+  seed(game, -1, -2, 'fern', 0);
+  // A full, colourful back of the bed, so it reads as a tended garden and not three specimens.
+  seed(game, 1, 0, 'glowcap', 2);
+  seed(game, 0, 0, 'stonebud', 2);
+  seed(game, -1, 0, 'moss', 2);
+  seed(game, -2, 0, 'glowcap', 1);
+  seed(game, 1, 1, 'moss', 2);
+  seed(game, 0, 1, 'glowcap', 2);
+  seed(game, -1, 1, 'fern', 2);
+  seed(game, -2, 1, 'stonebud', 2);
+  const g = garden(game);
+  blightTo(game, 20);
+  game.run.season = 143;
+  game.run.water = WATER_CAP - 1;
+  game.run.blooms = 3;
+  game.run.slot = 0;
+  game.run.blightStage = 1;
+  game.run.message = '';
+  game.run.messageTime = 0;
+  game.run.mode = MODE_PLAY;
+  game.shotHeld = { key: 'can', kind: 'water' };
+  // North of the bed and a little above it, looking south down the garden to the blight on the shore.
+  eyeAt(game, g.x + 0.5, g.y + 3.2, g.z - 6, Math.PI, -0.33);
+  spray(game, particles, 0, -2);
+  game.refreshTarget();
+}
+
 function stageEnd(game) {
   stageTree(game);
   const g = garden(game);
@@ -191,8 +242,9 @@ function stageEnd(game) {
 }
 
 /** Set `game` to the named screenshot scene; an unknown name stages the title scene. */
-export function stageShot(name, game) {
-  if (name === 'play') stagePlay(game);
+export function stageShot(name, game, particles = null) {
+  if (name === 'cover') stageCover(game, particles);
+  else if (name === 'play') stagePlay(game);
   else if (name === 'tree') stageTree(game);
   else if (name === 'island') stageIsland(game);
   else if (name === 'end') stageEnd(game);

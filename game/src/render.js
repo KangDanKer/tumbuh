@@ -330,6 +330,15 @@ export function createRenderer(canvas) {
     if (item.kind === 'block') {
       const block = BLOCKS[item.block];
       pushBox(out, center, [0.13, 0.13, 0.13], rot[0], rot[1], { top: block.top, side: block.side, bottom: block.bottom });
+    } else if (item.kind === 'water') {
+      // A tin watering can: a squat body with a brass band, a spout reaching forward-left and a handle.
+      const body = { top: rgb('#a6e4d8'), side: rgb('#79bfb4'), bottom: rgb('#5e9c93') };
+      const brass = rgb('#efbd6a');
+      const metal = { top: brass, side: brass, bottom: brass };
+      pushBox(out, center, [0.105, 0.115, 0.095], rot[0], rot[1], body);
+      pushBox(out, [center[0], center[1] + 0.005, center[2]], [0.112, 0.024, 0.102], rot[0], rot[1], metal);
+      pushBox(out, [center[0] - 0.17, center[1] + 0.06, center[2] - 0.02], [0.032, 0.03, 0.135], rot[0] + 0.1, rot[1] + 0.62, body);
+      pushBox(out, [center[0] + 0.01, center[1] + 0.15, center[2] + 0.01], [0.075, 0.022, 0.026], rot[0], rot[1], body);
     } else {
       const seed = SEEDS[item.seed];
       const color = rgb(seed.color);
@@ -350,7 +359,8 @@ export function createRenderer(canvas) {
   let bobPhase = 0;
 
   function drawHeldItem(game, width, height) {
-    const item = ITEMS[game.run.slot];
+    // A scene may hold something other than a hotbar item: the cover shot holds the watering can.
+    const item = game.shotHeld ?? ITEMS[game.run.slot];
     if (!item) return;
     if (held.key !== item.key) {
       const data = heldGeometry(item);

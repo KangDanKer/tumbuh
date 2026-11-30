@@ -37,11 +37,13 @@ const debug = params.has('debug');
 if (game && debug) window.__game = game;
 
 if (game && renderer && shotName) {
-  stageShot(shotName, game);
+  const particles = createParticles();
+  if (shotName === 'cover') document.body.classList.add('shot-cover');
+  stageShot(shotName, game, particles);
   const hud = createHud(game, {});
   let painted = 0;
   function paintShot() {
-    renderer.draw(game, 4.2);
+    renderer.draw(game, 4.2, particles);
     hud.update();
     painted += 1;
     if (painted < 4) requestAnimationFrame(paintShot);
