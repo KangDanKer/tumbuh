@@ -3,7 +3,10 @@
 // fully grown amberwood tree), places a few blocks, pushes the blight in from the shore and sets the
 // camera. Nothing is drawn by hand; the renderer paints these scenes exactly as it paints play.
 import { MODE_PLAY, MODE_TITLE, MODE_WON } from './game.js';
-import { GLOW, GOAL, SEASON, STONE, WATER_CAP, WOOD } from './config.js';
+import {
+  AIR, GLOW, GOAL, GRASS, LEAF, LEAF_DARK, SEASON, STONE, SUNFRUIT, WATER_CAP, WOOD,
+  EMBERBLOOM, FERN, FLOWER_PALE, FLOWER_PINK, GLOWSHROOM, GRASS_TUFT, MOSS,
+} from './config.js';
 
 function garden(game) {
   return game.world.state.garden;
@@ -47,6 +50,117 @@ function eyeAt(game, x, y, z, yaw, pitch) {
 
 function lookToward(game, fromX, fromZ, toX, toZ) {
   return Math.atan2(toX - fromX, -(toZ - fromZ));
+}
+
+/** A deterministic roll from a cell, so the cover's garden is the same every render. */
+function cellRoll(x, z, salt) {
+  let h = (Math.imul(x + salt * 31, 73856093) ^ Math.imul(z - salt * 17, 19349663)) | 0;
+  h = (Math.imul(h ^ (h >>> 13), 1274126177) + 1013904223) | 0;
+  return ((h >>> 8) & 0xffffff) / 0x1000000;
+}
+
+/** Put a block only where the world holds air, so trees and flowers never eat the ground. */
+function putAir(game, x, y, z, id) {
+  if (game.world.get(x, y, z) === AIR) game.world.set(x, y, z, id);
+}
+
+/**
+ * A broad amberwood tree for the cover's backdrop: a thick trunk and five courses of canopy that
+ * widen then narrow, ragged at the rim and deep green underneath, with glow pods and sunfruit in the
+ * crown. `radius` is the widest course, so a big tree shades a good part of the frame on its own.
+ */
+function denseTree(game, x, z, trunk, radius) {
+  // The lawn under the tree, not the top of another tree's canopy: scan down past wood and leaves.
+  let groundY = game.world.topAt(x, z);
+  for (let y = groundY; y >= 0; y -= 1) {
+    const id = game.world.get(x, y, z);
+    if (id === GRASS || id === DIRT || id === STONE) {
+      groundY = y;
+      break;
+    }
+  }
+  const baseY = groundY + 1;
+  for (let dy = 0; dy < trunk; dy += 1) {
+    for (let dx = 0; dx <= 1; dx += 1) for (let dz = 0; dz <= 1; dz += 1) putAir(game, x + dx, baseY + dy, z + dz, WOOD);
+  }
+  const crown = baseY + trunk - 1;
+  const courses = [
+    { y: crown - 1, r: radius },
+    { y: crown, r: radius },
+    { y: crown + 1, r: radius - 1 },
+    { y: crown + 2, r: radius - 2 },
+    { y: crown + 3, r: Math.max(1, radius - 3) },
+  ];
+  courses.forEach((course, ci) => {
+    for (let dz = -course.r; dz <= course.r; dz += 1) {
+      for (let dx = -course.r; dx <= course.r; dx += 1) {
+        const d = Math.hypot(dx, dz);
+        if (d > course.r + 0.35) continue;
+        const rim = d > course.r - 0.9;
+        if (rim && cellRoll(x + dx, z + dz, ci) < 0.34) continue;
+        const dark = rim || (dx + dz + ci) % 3 === 0;
+        putAir(game, x + dx, course.y, z + dz, dark ? LEAF_DARK : LEAF);
+      }
+    }
+  });
+  // A few hanging lights and one bright fruit, so the canopy reads as part of TUMBUH's island.
+  for (let a = 0; a < 6; a += 1) {
+    const angle = (a / 6) * Math.PI * 2 + 0.4;
+    const gx = Math.round(x + Math.cos(angle) * (radius - 0.6));
+    const gz = Math.round(z + Math.sin(angle) * (radius - 0.6));
+    putAir(game, gx, crown - 2, gz, a % 2 === 0 ? GLOW : MOSS);
+  }
+  putAir(game, x + 1, crown + 4, z + 1, SUNFRUIT);
+}
+
+/** Flowers, ferns and tufts packed over the lawn behind the bed: a tended garden, not a lawn. */
+function scatterGarden(game, gx, gz) {
+  const blooms = [FLOWER_PINK, FLOWER_PALE, EMBERBLOOM, GRASS_TUFT, FERN, GLOWSHROOM];
+  for (let z = gz - 3; z <= gz + 14; z += 1) {
+    for (let x = gx - 11; x <= gx + 11; x += 1) {
+      // The bed and its stone path stay clear; everything beyond is thick with plants.
+      if (x >= gx - 3 && x <= gx + 2 && z >= gz - 3 && z <= gz + 2) continue;
+      const top = game.world.topAt(x, z);
+      if (game.world.get(x, top, z) !== GRASS) continue;
+      if (game.world.get(x, top + 1, z) !== AIR) continue;
+      const roll = cellRoll(x, z, 7);
+      if (roll > 0.82) continue;
+      const id = blooms[Math.floor(cellRoll(x, z, 3) * blooms.length)];
+      game.world.set(x, top + 1, z, id);
+    }
+  }
+}
+
+/** The cover's backdrop: a wall of broad trees across the south, with an open edge for the blight. */
+function gardenBackdrop(game, gx, gz) {
+  // A wall of broad crowns from the left across to the middle; the right edge stays open so the
+  // purple blight on the shore still shows beside the bed.
+  denseTree(game, gx + 4, gz + 5, 5, 6);
+  denseTree(game, gx, gz + 8, 6, 6);
+  denseTree(game, gx + 8, gz + 4, 4, 5);
+  denseTree(game, gx + 2, gz + 7, 5, 5);
+  denseTree(game, gx - 5, gz + 10, 6, 5);
+  denseTree(game, gx + 5, gz + 12, 5, 5);
+  denseTree(game, gx - 3, gz + 13, 5, 5);
+  denseTree(game, gx + 10, gz + 11, 5, 4);
+  denseTree(game, gx + 7, gz + 9, 5, 5);
+  denseTree(game, gx + 1, gz + 11, 5, 5);
+  denseTree(game, gx - 8, gz + 12, 4, 4);
+  denseTree(game, gx + 11, gz + 6, 6, 5);
+  denseTree(game, gx + 4, gz + 9, 6, 5);
+  // Right of centre too, but behind the blight's ring so the purple shore stays in front of them.
+  denseTree(game, gx - 6, gz + 8, 5, 5);
+  denseTree(game, gx - 4, gz + 6, 4, 4);
+  denseTree(game, gx - 2, gz + 12, 7, 5);
+  // Understory between the bed and the tall crowns, so the canopy comes down to the garden and no
+  // strip of sky shows between the near and far trees. All of it stays left of the blight's edge.
+  denseTree(game, gx + 8, gz + 7, 3, 4);
+  denseTree(game, gx + 2, gz + 6, 3, 4);
+  denseTree(game, gx + 5, gz + 9, 4, 4);
+  denseTree(game, gx + 0, gz + 7, 3, 3);
+  // One low tree on the left of the bed, for depth without blocking the three growth stages.
+  denseTree(game, gx + 6, gz + 2, 3, 3);
+  scatterGarden(game, gx, gz);
 }
 
 /** A few stone and glow blocks so the scenes show placed building beside the grown blocks. */
@@ -182,16 +296,16 @@ function spray(game, particles, dx, dz) {
 }
 
 /**
- * The cover: a wide, pulled-back look south across the garden bed. One fern's whole climb stands in
- * the front row, a sprout, a sapling and a bloom; the can's water is in the air over the sapling,
- * and the purple blight is eating the island's far shore behind them. The HUD keeps only the goal,
- * the season clock and the cover's one line of words (see the shot-cover rules in index.html).
+ * The cover: a close, low look south over the garden bed into a wall of grown trees. One fern's whole
+ * climb stands in the front row, a sprout, a sapling and a bloom; the can's water is in the air over
+ * the sapling, flowers crowd the lawn behind the bed, and the purple blight still shows along the
+ * frame's right edge. The HUD keeps only the goal, the season clock and the cover's one line of words
+ * (see the shot-cover rules in index.html).
  */
 function stageCover(game, particles) {
   game.reset();
   // Bloom, sapling, sprout: the same fern at all three stages along the front row, biggest on the
-  // frame's left (the camera looks south, so the world's +x is the frame's left). The bed right
-  // behind them is left bare, so each stage stands clear against the lawn instead of in a thicket.
+  // frame's left (the camera looks south, so the world's +x is the frame's left).
   seed(game, 1, -2, 'fern', 2);
   seed(game, 0, -2, 'fern', 1, true);
   seed(game, -1, -2, 'fern', 0);
@@ -205,7 +319,8 @@ function stageCover(game, particles) {
   seed(game, -1, 1, 'fern', 2);
   seed(game, -2, 1, 'stonebud', 2);
   const g = garden(game);
-  blightTo(game, 20);
+  gardenBackdrop(game, g.x, g.z);
+  blightTo(game, 18);
   game.run.season = 143;
   game.run.water = WATER_CAP - 1;
   game.run.blooms = 3;
@@ -215,8 +330,8 @@ function stageCover(game, particles) {
   game.run.messageTime = 0;
   game.run.mode = MODE_PLAY;
   game.shotHeld = { key: 'can', kind: 'water' };
-  // North of the bed and a little above it, looking south down the garden to the blight on the shore.
-  eyeAt(game, g.x + 0.5, g.y + 3.2, g.z - 6, Math.PI, -0.33);
+  // Low and close, north of the bed: the bed in the lower foreground, the tree wall filling the top.
+  eyeAt(game, g.x - 0.6, g.y + 2, g.z - 4.4, Math.PI, -0.24);
   spray(game, particles, 0, -2);
   game.refreshTarget();
 }
